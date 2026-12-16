@@ -781,7 +781,7 @@ func _build_title_overlay() -> void:
 	kicker.add_theme_font_size_override("font_size", 18)
 	kicker.add_theme_color_override("font_color", Color("#d9b061"))
 	vbox.add_child(kicker)
-	var title := _label("汉末守城录", "TitleLabel")
+	var title := _label("汉末.起源", "TitleLabel")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
 	var sub := _label("黄巾四起 · 孤城独守", "SubtitleLabel")

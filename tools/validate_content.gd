@@ -20,6 +20,7 @@ func _initialize() -> void:
 		"skills": db.skill_order.size(),
 		"notices": db.notice_order.size(),
 		"events": db.event_order.size(),
+		"visuals": db.visual_order.size(),
 		"stages": db.stage_order.size(),
 	}
 	var payload: Dictionary = {

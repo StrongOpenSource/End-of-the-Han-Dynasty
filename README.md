@@ -1,10 +1,22 @@
-# 汉末守城录
+# 汉末.起源
 
-参考《成长城堡》(Grow Castle) 玩法、以东汉末年黄巾之乱为背景的 2D 塔防 / 守城游戏，使用 **Godot 4.8 stable** 与 GDScript 4 开发。全部美术为程序化矢量绘制（`_draw()`），全部音效为脚本合成的 WAV，字体为 Noto Serif/Sans SC 子集（SIL OFL），无任何第三方运行时依赖。
+一款以东汉末年黄巾之乱为背景的 2D 塔防 / 守城游戏，使用 **Godot 4.8 stable** 与 GDScript 4 开发。全部美术为程序化矢量绘制（`_draw()`），全部音效为脚本合成的 WAV，字体为 Noto Serif/Sans SC 子集（SIL OFL），无任何第三方运行时依赖。
 
 **架构上完全数据驱动 + 模块化**：英雄、计策、关卡、货币、公告、事件、敌人、强化全部是 `content/*.json` 里的数据，主代码只解释规则；同时支持模组（`mods/` 与 `user://mods`，游戏内「模组管理」面板开关）。新增内容通常只改 JSON，不改 `scripts/`。详见 [MODDING.md](MODDING.md)。
 
 **配套本地管理后台**：`tools/admin/` 是一个只依赖 Python 标准库的 Web 后台，图形化增删查改基础内容与模组（结构化表单 + JSON 双模式、合并预览、字段参考、调用无头 Godot 做真实校验），详见下方「管理后台」与 MODDING.md 第 10 节。
+
+**美术素材**：默认全部由运行时矢量绘制（`_draw()`），不依赖任何图片；同时提供可选的**贴图视觉层**（`content/visuals.json` + `VisualLibrary`），支持 PNG / WebP 单图、网格序列帧与图集（TexturePacker / Aseprite 帧表），模组可自带 `sprites/` 覆盖任意 `visual`，未定义或贴图缺失时自动回退到矢量绘制。
+
+## 游戏截图
+
+![标题界面](docs/screenshots/title.png)
+
+| 战斗与计策 | 招贤纳士 |
+| --- | --- |
+| ![战斗与计策](docs/screenshots/battle.png) | ![招贤纳士](docs/screenshots/heroes.png) |
+
+> 全部截图均为游戏内实时渲染（`tests/screenshots/` 另有首领波、模组面板、启用示例模组后的像素贴图武将等更多画面）。
 
 ## 运行
 
@@ -89,6 +101,7 @@ main.gd 发出 gameplay trigger ─► EventEngine（trigger + conditions + once
 | `content/levels.json` | `StageModule` | 关卡（defaults 深合并）、波次组成、首领轮换、生成时间表、预览文本 |
 | `content/notices.json` | `NoticeModule` | 标题军情榜、局内 toast / 横幅、`{key}` 模板 |
 | `content/events.json` | `EventEngine` | 事件规则（触发时机 / 条件 / 动作） |
+| `content/visuals.json` | `VisualLibrary` | 可选贴图视觉层：`single` / `sheet` / `atlas`，按 `visual` 键替换矢量绘制 |
 | `content/config.json` | `ContentDB` 镜像 | 布局、主将、弓手、站位、基础属性、提前迎战奖励 |
 
 **增删查改示例**（详见 [MODDING.md](MODDING.md)）：
@@ -100,7 +113,27 @@ main.gd 发出 gameplay trigger ─► EventEngine（trigger + conditions + once
 - 加关卡：在 `content/levels.json` 的 `stages` 追加，未写字段继承 `defaults`。
 - 删除：直接删记录，或在模组里写 `{"id": "hua_tuo", "remove": true}`。
 
-**模组**：`mods/example_mod` 是完整示例（军功货币 + 太史慈 + 3 条事件 + 4 条公告）。玩家模组放入 `user://mods/<文件夹>/`（`mod.json` + `content/`），在标题界面「模组管理」一键启停，内容与 HUD 立即重载；坏数据、缺依赖、循环依赖会在面板里按模组列出原因并隔离，不影响其余内容。模组字段、动作/触发器/条件全表见 [MODDING.md](MODDING.md)。
+**贴图视觉层（可选）**：在 `content/visuals.json` 里按 `id`（对应武将 / 敌人的 `visual` 字段）登记贴图，就能把某个角色从矢量绘制换成位图，例如示例模组里的太史慈：
+
+```json
+[
+  {
+    "id": "taishi_ci", "kind": "sheet",
+    "texture": "res://mods/example_mod/sprites/taishi_ci.png",
+    "frame": {"w": 32, "h": 44},
+    "anim": {"idle": {"row": 0, "frames": 2, "fps": 2.5}, "attack": {"row": 1, "frames": 2, "fps": 8}},
+    "anchor": [0.5, 1.0], "scale": 2.0, "filter": "nearest"
+  }
+]
+```
+
+- 三种 `kind`：`single`（单张静态图）、`sheet`（网格序列帧：`frame` + `anim.{row, frames, fps}`）、`atlas`（`frames` 支持 `{帧名: {x,y,w,h}}`、TexturePacker JSON Hash 的 `frame` 子对象、Aseprite 导出的数组；`anim.{frames: [帧名…], fps}`）。
+- 动画名：`idle` / `walk` / `attack` / `down`，缺失自动回退（attack→walk→idle，walk→idle，down→idle）。已接入：敌人（`enemies.json` 的 `visual`，待机 / 行走 / 攻击）、墙上武将（`heroes.json` 的 `visual`，待机帧动画）与主将（`config.json → main_hero.visual`，待机 / 攻击 / 负伤）。
+- `anchor`（归一化锚点，默认 `[0.5, 1.0]` = 脚底）、`offset`（像素偏移）、`scale`（数字或 `[x, y]`）、`filter`（`linear` 默认 / `nearest` 像素画，只作用于该贴图节点，不影响矢量绘制与字体）。
+- 贴图路径写 `res://…`（工程内，含内置模组 `res://mods/<id>/sprites/…`）或 `user://mods/<id>/sprites/…`（用户模组；未导入的 PNG / WebP 会按原始图片直接读取，无需编辑器导入）。贴图不存在或记录非法时校验会丢弃该条并报错，节点自动回退矢量绘制。
+- 示例素材：`mods/example_mod/sprites/taishi_ci.png`（2×2 像素序列帧，可用 `python tools/gen_demo_sprites.py` 重新生成）+ `mods/example_mod/content/visuals.json`。启用示例模组后太史慈会以像素贴图出现在城墙上，其余角色保持矢量风格。完整字段表与导出方法见 [MODDING.md](MODDING.md) 4.10 节。
+
+**模组**：`mods/example_mod` 是完整示例（军功货币 + 太史慈（含像素序列帧贴图）+ 3 条事件 + 4 条公告）。玩家模组放入 `user://mods/<文件夹>/`（`mod.json` + `content/`），在标题界面「模组管理」一键启停，内容与 HUD 立即重载；坏数据、缺依赖、循环依赖会在面板里按模组列出原因并隔离，不影响其余内容。模组字段、动作/触发器/条件全表见 [MODDING.md](MODDING.md)。
 
 ## 数值与平衡
 
@@ -144,14 +177,16 @@ han-castle/
 │   ├── skills.json          计策
 │   ├── levels.json          关卡 defaults 与 stages
 │   ├── notices.json         公告（标题军情榜 / 局内 toast / 横幅）
-│   └── events.json          事件规则（trigger + conditions + actions）
-├── mods/example_mod/        内置示例模组「军功犒赏」（军功 / 太史慈 / 事件 / 公告）
+│   ├── events.json          事件规则（trigger + conditions + actions）
+│   └── visuals.json         贴图视觉定义（可选；基础包为空，角色默认矢量绘制）
+├── mods/example_mod/        内置示例模组「军功犒赏」（军功 / 太史慈 + 像素序列帧贴图 / 事件 / 公告）
 ├── scripts/
 │   ├── core/
 │   │   ├── content_db.gd    ContentDB：加载/模组叠加/校验/配置镜像/compute_stats
 │   │   ├── mod_loader.gd    ModLoader：扫描 res://mods 与 user://mods、持久化启用状态
 │   │   ├── action_runner.gd ActionRunner：声明式动作解释器（KNOWN_OPS 白名单）
 │   │   ├── event_engine.gd  EventEngine：trigger / conditions / once / cooldown / interval
+│   │   ├── visual_library.gd VisualLibrary：visuals.json → 贴图 / 图集帧 / 动画帧解析（缺失回退矢量）
 │   │   └── palette.gd       Palette：全局配色常量
 │   ├── modules/
 │   │   ├── currency_module.gd  CurrencyModule
@@ -176,6 +211,7 @@ han-castle/
 ├── assets/audio/            20 个程序化 WAV
 ├── tools/
 │   ├── gen_assets.py        子集化字体（扫描 scripts/、content/、mods/）+ 合成音效
+│   ├── gen_demo_sprites.py  纯标准库生成示例模组的太史慈像素序列帧 PNG
 │   ├── gen_wave_spec.py     读取 content/ 生成 td_spec.json（与 StageModule 同一算法）
 │   ├── td_spec.json         30 波曲线检查输入
 │   ├── validate_content.gd  无头 Godot 真实加载 ContentDB 并打印 VALIDATE_JSON（管理后台调用）
@@ -189,6 +225,7 @@ han-castle/
 │   ├── test_ui_input.gd     用合成鼠标点击/键盘事件驱动真实 UI（含模组管理面板启停）
 │   ├── capture.gd           真实渲染截图脚本（写入 tests/screenshots/）
 │   └── screenshots/         标题、模组管理、战斗、计策、首领波、备战/武将页、暂停、城破、启用模组后的标题与战斗
+├── docs/screenshots/        README 展示用截图（title / battle / heroes，带 .gdignore 不参与导入）
 ├── MODDING.md               模块化与模组开发指南（schema / 动作 / 事件 / 模组 / API）
 ├── README.md
 └── icon.svg                 游戏图标
@@ -218,9 +255,9 @@ GODOT="${GODOT_BIN:-godot}"   # 指向你的 Godot 4.8 可执行文件
 "$GODOT" --headless --path . --script res://tools/validate_content.gd
 ```
 
-管理后台：无头 Chromium 全流程走查 39 项检查全部通过（含表单↔JSON 同步、保存/撤销/删除、模组新建/编辑/覆盖/删除/启用/复制/删除、合并预览、字段参考、Godot 实测校验、无 JS 异常），走查后 `content/`、`mods/` 与 `user://mods.json` 已恢复原状。
+管理后台：无头 Chromium 全流程走查 39 项检查全部通过（含表单↔JSON 同步、保存/撤销/删除、模组新建/编辑/覆盖/删除/启用/复制/删除、合并预览、字段参考、Godot 实测校验、无 JS 异常）；视觉（visuals）表另做 15 项走查（新建/切换 kind/保存/缺贴图报错/删除、示例模组视觉标签页、无 JS 异常）全部通过。走查后 `content/`、`mods/` 与 `user://mods.json` 已恢复原状。
 
-当前结果：`test_logic.gd` 3743 断言全过；`test_game.gd` 172 断言全过（自动试玩两组种子均到第 30 波、674 击杀）；`test_ui_input.gd` 57 断言全过（含模组面板启用/停用点击）。`test_logic.gd`、`test_game.gd` 会备份并恢复 `user://save.json`；`test_game.gd`、`test_ui_input.gd`、`capture.gd` 还会备份并恢复 `user://mods.json`。`tests/screenshots/` 带 `.gdignore`，不参与资源导入。
+当前结果：`test_logic.gd` 3792 断言全过（含贴图视觉层：single / sheet / atlas、TexturePacker 与 Aseprite 帧表、`user://` 原始 PNG 读取、坏数据丢弃与回退）；`test_game.gd` 173 断言全过（自动试玩两组种子均到第 30 波、674 击杀；示例模组贴图武将 太史慈 在城墙上生成贴图子节点）；`test_ui_input.gd` 57 断言全过（含模组面板启用/停用点击）。`test_logic.gd`、`test_game.gd` 会备份并恢复 `user://save.json`；`test_game.gd`、`test_ui_input.gd`、`capture.gd` 还会备份并恢复 `user://mods.json`。`tests/screenshots/` 带 `.gdignore`，不参与资源导入。
 
 ## 设计备注
 

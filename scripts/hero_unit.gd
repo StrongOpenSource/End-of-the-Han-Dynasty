@@ -12,7 +12,18 @@ var down_left: float = 0.0
 var swing_timer: float = 0.0
 var hit_flash: float = 0.0
 var drum_aura: bool = false
+var visuals: VisualLibrary = null
+var visual_id: String = "guan_yu"
 var _time: float = 0.0
+
+
+## Optional sprite override for the main hero (content/visuals.json record matching main_hero.visual).
+func configure_visuals(lib: VisualLibrary, vid: String) -> void:
+	visuals = lib
+	visual_id = vid
+	if visuals != null and visuals.has_sprite(visual_id):
+		texture_filter = visuals.filter_of(visual_id)
+	queue_redraw()
 
 
 func _ready() -> void:
@@ -63,6 +74,19 @@ func _draw() -> void:
 		var pulse: float = 0.5 + 0.5 * sin(_time * 6.0)
 		draw_arc(Vector2(0, -2), 32.0 + pulse * 4.0, 0.0, TAU, 28, Color(0.95, 0.35, 0.25, 0.55), 3.0)
 		draw_circle(Vector2(0, -2), 30.0, Color(0.95, 0.35, 0.25, 0.08))
+	if visuals != null and visuals.has_sprite(visual_id):
+		var anim: String = "idle"
+		if down:
+			anim = "down"
+		elif swing_timer > 0.0:
+			anim = "attack"
+		var frame: Dictionary = visuals.frame_for(visual_id, anim, _time)
+		if not frame.is_empty():
+			draw_set_transform(Vector2(0.0, bob), 0.0, Vector2.ONE)
+			draw_texture_rect_region(frame["texture"], VisualLibrary.dest_rect(frame, Vector2.ZERO, 1.0), frame["region"])
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_draw_overhead(s)
+			return
 	draw_set_transform(Vector2(0.0, bob), 0.0, Vector2.ONE)
 	if down:
 		_draw_down_pose(s)

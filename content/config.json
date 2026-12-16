@@ -12,6 +12,7 @@
   },
   "main_hero": {
     "id": "guan_yu",
+    "visual": "guan_yu",
     "name": "关羽",
     "glyph": "关",
     "revive_time": 6.0,

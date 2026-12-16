@@ -1,7 +1,7 @@
 'use strict';
 
 /* =====================================================================
- * 汉末守城录 · 内容管理后台 前端
+ * 汉末.起源 · 内容管理后台 前端
  * 单页应用：侧边栏导航 + 内容表/关卡/配置编辑 + 模组管理 + 合并预览 + 字段参考 + 校验
  * ===================================================================== */
 
@@ -10,7 +10,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-const TABLE_FILES = ['currencies', 'upgrades', 'heroes', 'enemies', 'skills', 'notices', 'events'];
+const TABLE_FILES = ['currencies', 'upgrades', 'heroes', 'enemies', 'skills', 'notices', 'events', 'visuals'];
 const TABLE_META = {
   currencies: { title: '货币', icon: '钱' },
   upgrades: { title: '强化', icon: '强' },
@@ -19,6 +19,7 @@ const TABLE_META = {
   skills: { title: '计策', icon: '策' },
   notices: { title: '公告', icon: '告' },
   events: { title: '事件', icon: '事' },
+  visuals: { title: '视觉', icon: '图' },
 };
 const NAMED_COLORS = { accent: '#e0b04a', gold: '#f0cf7a', red: '#e0604a', green: '#7fbf7a', white: '#ffffff' };
 const IF_OPTS = [{ v: '', l: '总是执行' }, { v: 'hit', l: 'if hit（命中时）' }, { v: 'no_hit', l: 'if no_hit（未命中）' }, { v: 'healed', l: 'if healed（治疗生效）' }, { v: 'hero_alive', l: 'if hero_alive' }, { v: 'hero_down', l: 'if hero_down' }];
@@ -319,6 +320,10 @@ const SCHEMAS = {
     desc: '公告：标题界面公告（placement=title）或对局内提示/横幅（placement=play）。',
     fields: [],
   },
+  visuals: {
+    desc: '贴图视觉定义：按 id 与 heroes / enemies 的 visual 字段对应，支持单图 / 网格序列帧 / 图集；未定义时回退到程序化矢量绘制。',
+    fields: [],
+  },
   events: {
     desc: '事件规则：触发器 + 条件 + 动作。',
     fields: [
@@ -612,6 +617,23 @@ function renderNoticeForm() {
   return head + `<div class="field"><span class="field-label">样式 <span class="k">style</span></span><select data-bind="style" data-kind="str" data-rerender="1"><option value="toast" ${style === 'toast' ? 'selected' : ''}>toast · 顶部飘字</option><option value="banner" ${style === 'banner' ? 'selected' : ''}>banner · 居中大横幅</option></select></div><div class="field"><span class="field-label">文本 <span class="req">*</span> <span class="k">text</span></span><textarea data-bind="text" data-kind="str">${esc(form.text ?? '')}</textarea></div><div class="form-grid"><div class="field"><span class="field-label">颜色 <span class="k">color</span></span><div class="color-row"><input type="text" data-bind="color" data-kind="str" value="${esc(form.color ?? '')}" placeholder="#f2e6cf"><input type="color" data-colorpick="color" value="${colorHex(form.color)}"></div></div><div class="field"><span class="field-label">时长（秒） <span class="k">duration</span></span><input type="number" step="any" data-bind="duration" data-kind="num" data-optional="1" value="${form.duration ?? ''}" placeholder="2.2"></div></div>${soundFields}</div>`;
 }
 
+/* 视觉（visuals）专用表单：kind 切换显示帧尺寸 / 动画表 / 图集帧表 */
+function renderVisualForm() {
+  const form = state.editor.form;
+  const kind = ['single', 'sheet', 'atlas'].includes(form.kind) ? form.kind : 'single';
+  const head = `<div class="form-grid"><div class="field"><span class="field-label">ID <span class="req">*</span> <span class="k">id</span></span><input type="text" data-bind="id" data-kind="str" value="${esc(form.id ?? '')}" placeholder="与 heroes / enemies 的 visual 字段一致"></div><div class="field"><span class="field-label">类型 <span class="k">kind</span></span><select data-bind="kind" data-kind="str" data-rerender="1"><option value="single" ${kind === 'single' ? 'selected' : ''}>single · 单张静态图</option><option value="sheet" ${kind === 'sheet' ? 'selected' : ''}>sheet · 网格序列帧</option><option value="atlas" ${kind === 'atlas' ? 'selected' : ''}>atlas · 图集帧表</option></select></div><div class="field wide"><span class="field-label">贴图路径 <span class="req">*</span> <span class="k">texture</span></span><input type="text" data-bind="texture" data-kind="str" value="${esc(form.texture ?? '')}" placeholder="res://assets/sprites/xxx.png 或 res://mods/&lt;id&gt;/sprites/xxx.png"></div><div class="field"><span class="field-label">过滤方式 <span class="k">filter</span></span><select data-bind="filter" data-kind="str"><option value="linear" ${(form.filter ?? 'linear') === 'linear' ? 'selected' : ''}>linear · 平滑（手绘 / 高清）</option><option value="nearest" ${form.filter === 'nearest' ? 'selected' : ''}>nearest · 最近邻（像素画）</option></select></div><div class="field"><span class="field-label">缩放 <span class="k">scale</span></span><input type="number" step="any" data-bind="scale" data-kind="num" data-optional="1" value="${form.scale ?? ''}" placeholder="1 或 [x, y] 用 JSON 编辑"></div><div class="field"><span class="field-label">锚点 [x, y] <span class="k">anchor</span></span>${renderVec2('anchor', form.anchor)}</div><div class="field"><span class="field-label">像素偏移 [x, y] <span class="k">offset</span></span>${renderVec2('offset', form.offset)}</div></div>`;
+  const jsonField = (key, label, hint, ph) => `<div class="field wide"><span class="field-label">${esc(label)} <span class="k">${key}</span></span><textarea class="mono" rows="6" data-bind="${key}" data-kind="json" data-optional="1" placeholder="${esc(ph)}">${form[key] === undefined ? '' : esc(JSON.stringify(form[key], null, 2))}</textarea><span class="hint">${esc(hint)}</span></div>`;
+  let body = '';
+  if (kind === 'sheet') {
+    body = `<div style="margin-top:10px">${renderField({ k: 'frame', l: '单帧尺寸 {w, h}', t: 'pair', keys: [['w', '宽 w', 'num'], ['h', '高 h', 'num']], pairTitle: '单帧尺寸 {w, h}', pairKind: 'frame' }, '')}</div>${jsonField('anim', '动画表 anim', '每项 {row: 行号(从0起), frames: 帧数, fps: 帧率}；动画名支持 idle / walk / attack / down（缺失时自动回退）', '{\n  "idle": {"row": 0, "frames": 2, "fps": 4},\n  "attack": {"row": 1, "frames": 2, "fps": 8}\n}')}`;
+  } else if (kind === 'atlas') {
+    body = `${jsonField('frames', '帧区域表 frames', '支持三种写法：{帧名: {x,y,w,h}}、TexturePacker JSON Hash 的 frames（含 frame 子对象）、Aseprite 导出的 frames 数组（filename + frame）', '{\n  "idle_0": {"x": 0, "y": 0, "w": 32, "h": 44}\n}')}${jsonField('anim', '动画表 anim', '每项 {frames: [帧名…], fps}（也可直接写帧名数组，fps 默认 8）', '{\n  "idle": {"frames": ["idle_0", "idle_1"], "fps": 4}\n}')}`;
+  } else {
+    body = '<div class="dim small" style="margin-top:10px">单张静态图：无需帧配置，始终绘制整张贴图。锚点默认 [0.5, 1.0]（贴图底边中点 = 角色脚底），可按素材留白调整 anchor / offset / scale。</div>';
+  }
+  return head + body + '</div>';
+}
+
 /* =====================================================================
  * 新建模板与摘要
  * ===================================================================== */
@@ -651,6 +673,8 @@ function newRecordTemplate(table) {
       return { id: uniqueId(table, 'new_notice'), placement: 'play', style: 'toast', text: '新的提示', color: '#f2e6cf', duration: 2.2 };
     case 'events':
       return { id: uniqueId(table, 'new_event'), trigger: 'wave_start', once: true, conditions: [{ type: 'wave', eq: 2 }], actions: [{ op: 'show_notice', id: notice }] };
+    case 'visuals':
+      return { id: uniqueId(table, 'new_visual'), kind: 'single', texture: 'res://assets/sprites/example.png', filter: 'linear', anchor: [0.5, 1.0], scale: 1.0 };
     case 'levels':
       return { id: uniqueStageId(state.editor.form, 'new_stage'), name: '新关卡', desc: '', order: ((state.editor.form.stages || []).length + 1) };
   }
@@ -679,6 +703,7 @@ function recordSummary(table, r) {
     case 'skills': return `${r.name || ''} · 冷却 ${r.cooldown ?? '?'}s`;
     case 'notices': return r.placement === 'title' ? `标题公告 · ${r.title || ''}` : `对局提示 · ${r.text || r.title || ''}`;
     case 'events': return `${r.trigger || '?'} · ${(Array.isArray(r.actions) ? r.actions.length : 0)} 个动作`;
+    case 'visuals': return `${r.kind || 'single'} · ${r.texture || '（未设置贴图）'}`;
   }
   return r.name || r.id || '';
 }
@@ -915,7 +940,7 @@ function renderTableEditor() {
   } else {
     const form = ed.form;
     const idBadge = scope === 'mod' ? kindBadge(kinds[form.id]) : '';
-    const fieldsHtml = table === 'notices' ? renderNoticeForm() : renderFields(SCHEMAS[table].fields, '');
+    const fieldsHtml = table === 'notices' ? renderNoticeForm() : (table === 'visuals' ? renderVisualForm() : renderFields(SCHEMAS[table].fields, ''));
     editorHtml = `<div class="editor-head"><div class="eh-title">${esc(form.name || form.title || form.text || form.id || '新建条目')} <span class="mono dim">${esc(form.id || '')}</span>${idBadge}${ed.isNew ? '<span class="badge new">新建未保存</span>' : ''}${form.remove === true ? '<span class="badge remove">删除标记 remove:true</span>' : ''}</div><div class="eh-actions">${scope === 'mod' && !ed.isNew && form.remove !== true ? '<button class="btn sm" data-act="rec-mark-remove" title="把该记录改为 {id, remove:true}，合并时删除基础条目">转为删除标记</button>' : ''}</div></div><div class="editor-cols"><div class="panel"><div class="panel-title">结构化编辑 <span class="sub">${esc(SCHEMAS[table].desc || '')}</span></div>${fieldsHtml}</div>${jsonPanelHtml()}</div>${saveBarHtml()}`;
   }
 
@@ -1157,9 +1182,9 @@ function renderReference() {
     const tags = fields.length ? fields.map((f) => `<span class="op-field"><b>${esc(f.k)}</b>${f.opt ? '?' : ''}</span>`).join('') + '<span class="op-field"><b>if</b>?</span>' : '<span class="op-field">无额外字段</span>';
     return `<div class="op-card"><div class="op-name">${esc(op)}</div><div class="op-fields">${tags}</div></div>`;
   }).join('');
-  const tagList = (items, withId) => `<div class="ref-list">${items.map((it) => typeof it === 'string' ? `<span class="ref-tag"><b>${esc(it)}</b></span>` : `<span class="ref-tag"><b>${esc(it.id)}</b><i>${esc(it.name || it.title || '')}${it.boss ? ' · 首领' : ''}${it.trigger ? ' · ' + it.trigger : ''}</i></span>`).join('') || '<span class="dim">无</span>'}</div>`;
+  const tagList = (items, withId) => `<div class="ref-list">${items.map((it) => typeof it === 'string' ? `<span class="ref-tag"><b>${esc(it)}</b></span>` : `<span class="ref-tag"><b>${esc(it.id)}</b><i>${esc(it.name || it.title || '')}${it.kind ? ' · ' + esc(it.kind) : ''}${it.boss ? ' · 首领' : ''}${it.trigger ? ' · ' + it.trigger : ''}</i></span>`).join('') || '<span class="dim">无</span>'}</div>`;
   const condRows = (r.conditions || []).map((c) => `<tr><td class="mono" style="color:var(--gold2)">${esc(c)}</td><td class="dim small">${(COND_FIELDS[c] || []).map((f) => f.k).join(', ') || '—'}</td></tr>`).join('');
-  return `<h2 class="page-title">字段参考</h2><p class="page-desc">以下清单直接解析自 GDScript 源码与资源生成脚本（action_runner.gd / event_engine.gd / gen_assets.py / 基础内容包），供填写事件条件与动作时对照。</p><div class="card"><div class="card-title">动作 op 一览 <span class="sub">${(r.ops || []).length} 种 · 字段名后带 ? 表示可选</span></div><div class="op-grid">${opCards}</div></div><div class="grid-2"><div class="card"><div class="card-title">事件触发器 trigger <span class="sub">${(r.triggers || []).length} 种</span></div>${tagList(r.triggers || [])}</div><div class="card"><div class="card-title">条件 type 与可用比较字段 <span class="sub">${(r.conditions || []).length} 种</span></div><table class="tbl"><thead><tr><th style="width:130px">type</th><th>字段</th></tr></thead><tbody>${condRows}</tbody></table><div class="dim small" style="margin-top:8px">所有条件都支持 <span class="mono">negate: true</span> 取反；比较字段支持 eq / ne / gte / gt / lte / lt。</div></div></div><div class="grid-2"><div class="card"><div class="card-title">音效名 <span class="sub">${(r.audio || []).length} 个 · sound.name / notice.sound</span></div>${tagList(r.audio || [])}</div><div class="card"><div class="card-title">颜色与位置</div><div class="small muted" style="margin-bottom:5px">命名颜色（也可写 #rrggbb 或对象 {color, alpha, lighten, darken}）</div>${tagList(r.colors || [])}<div class="small muted" style="margin:10px 0 5px">位置 pos / center / from / to（也可写 {x, y}）</div>${tagList(r.positions || [])}<div class="small muted" style="margin:10px 0 5px">动作 if 条件</div>${tagList(['hit', 'no_hit', 'healed', 'hero_alive', 'hero_down'])}</div></div><div class="card"><div class="card-title">当前可引用的 ID <span class="sub">来自合并后的生效内容（含已启用模组）</span></div><div class="grid-2"><div><div class="small muted" style="margin-bottom:5px">货币 currencies</div>${tagList(r.currencies || [])}<div class="small muted" style="margin:10px 0 5px">强化 upgrades</div>${tagList(r.upgrades || [])}<div class="small muted" style="margin:10px 0 5px">武将 heroes</div>${tagList(r.heroes || [])}<div class="small muted" style="margin:10px 0 5px">计策 skills</div>${tagList(r.skills || [])}<div class="small muted" style="margin:10px 0 5px">关卡 stages</div>${tagList(r.stages || [])}</div><div><div class="small muted" style="margin-bottom:5px">敌人 enemies</div>${tagList(r.enemies || [])}<div class="small muted" style="margin:10px 0 5px">公告 notices</div>${tagList(r.notices || [])}<div class="small muted" style="margin:10px 0 5px">事件 events</div>${tagList(r.events || [])}<div class="small muted" style="margin:10px 0 5px">基础属性 stats（config.base_stats）</div>${tagList(r.stats || [])}</div></div></div>`;
+  return `<h2 class="page-title">字段参考</h2><p class="page-desc">以下清单直接解析自 GDScript 源码与资源生成脚本（action_runner.gd / event_engine.gd / gen_assets.py / 基础内容包），供填写事件条件与动作时对照。</p><div class="card"><div class="card-title">动作 op 一览 <span class="sub">${(r.ops || []).length} 种 · 字段名后带 ? 表示可选</span></div><div class="op-grid">${opCards}</div></div><div class="grid-2"><div class="card"><div class="card-title">事件触发器 trigger <span class="sub">${(r.triggers || []).length} 种</span></div>${tagList(r.triggers || [])}</div><div class="card"><div class="card-title">条件 type 与可用比较字段 <span class="sub">${(r.conditions || []).length} 种</span></div><table class="tbl"><thead><tr><th style="width:130px">type</th><th>字段</th></tr></thead><tbody>${condRows}</tbody></table><div class="dim small" style="margin-top:8px">所有条件都支持 <span class="mono">negate: true</span> 取反；比较字段支持 eq / ne / gte / gt / lte / lt。</div></div></div><div class="grid-2"><div class="card"><div class="card-title">音效名 <span class="sub">${(r.audio || []).length} 个 · sound.name / notice.sound</span></div>${tagList(r.audio || [])}</div><div class="card"><div class="card-title">颜色与位置</div><div class="small muted" style="margin-bottom:5px">命名颜色（也可写 #rrggbb 或对象 {color, alpha, lighten, darken}）</div>${tagList(r.colors || [])}<div class="small muted" style="margin:10px 0 5px">位置 pos / center / from / to（也可写 {x, y}）</div>${tagList(r.positions || [])}<div class="small muted" style="margin:10px 0 5px">动作 if 条件</div>${tagList(['hit', 'no_hit', 'healed', 'hero_alive', 'hero_down'])}</div></div><div class="card"><div class="card-title">当前可引用的 ID <span class="sub">来自合并后的生效内容（含已启用模组）</span></div><div class="grid-2"><div><div class="small muted" style="margin-bottom:5px">货币 currencies</div>${tagList(r.currencies || [])}<div class="small muted" style="margin:10px 0 5px">强化 upgrades</div>${tagList(r.upgrades || [])}<div class="small muted" style="margin:10px 0 5px">武将 heroes</div>${tagList(r.heroes || [])}<div class="small muted" style="margin:10px 0 5px">计策 skills</div>${tagList(r.skills || [])}<div class="small muted" style="margin:10px 0 5px">关卡 stages</div>${tagList(r.stages || [])}</div><div><div class="small muted" style="margin-bottom:5px">敌人 enemies</div>${tagList(r.enemies || [])}<div class="small muted" style="margin:10px 0 5px">公告 notices</div>${tagList(r.notices || [])}<div class="small muted" style="margin:10px 0 5px">事件 events</div>${tagList(r.events || [])}<div class="small muted" style="margin:10px 0 5px">贴图视觉 visuals（visual 键）</div>${tagList(r.visuals || [])}<div class="small muted" style="margin:10px 0 5px">基础属性 stats（config.base_stats）</div>${tagList(r.stats || [])}</div></div></div>`;
 }
 
 /* =====================================================================
@@ -1823,6 +1848,7 @@ const ACTIONS = {
   'pair-add': (el) => {
     const ed = state.editor; const kind = el.dataset.kind || '';
     if (kind === 'count') setPath(ed.form, el.dataset.path, { base: 7, per_wave: 1 });
+    else if (kind === 'frame') setPath(ed.form, el.dataset.path, { w: 32, h: 44 });
     else setPath(ed.form, el.dataset.path, { stat: (refList('stats')[0] || 'wall_max_hp'), ratio: 1.0 });
     syncJson(); markDirty(); rerenderEditor();
   },

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""汉末守城录 · 本地内容管理后台（标准库 only，无第三方依赖）。
+"""汉末.起源 · 本地内容管理后台（标准库 only，无第三方依赖）。
 
 用法:
     python tools/admin/server.py            # 启动并自动打开浏览器（默认 http://127.0.0.1:8765）
@@ -39,7 +39,7 @@ BUILTIN_MODS_DIR = ROOT / "mods"
 WEB_DIR = Path(__file__).resolve().parent / "web"
 VALIDATE_SCRIPT = "res://tools/validate_content.gd"
 
-TABLE_FILES = ["currencies", "upgrades", "heroes", "enemies", "skills", "notices", "events"]
+TABLE_FILES = ["currencies", "upgrades", "heroes", "enemies", "skills", "notices", "events", "visuals"]
 ALL_FILES = ["pack", "config"] + TABLE_FILES + ["levels"]
 ARRAY_FILES = set(TABLE_FILES)
 OBJECT_FILES = {"pack", "config", "levels"}
@@ -310,6 +310,120 @@ def cost_valid(cost, currencies: dict) -> bool:
     return isinstance(cost, (int, float)) and not isinstance(cost, bool)
 
 
+def _num_or_zero(v) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _int_or_zero(v) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return 0
+
+
+def visual_texture_exists(path: str) -> bool:
+    """Checks res:// and user:// texture paths the same way the game's ContentDB does."""
+    if path.startswith("res://"):
+        return (ROOT / path[len("res://"):]).is_file()
+    if path.startswith("user://"):
+        return (user_data_dir() / path[len("user://"):]).is_file()
+    return False
+
+
+def _atlas_frame_map(raw_frames) -> dict:
+    """Mirror of ContentDB.atlas_frame_map(): compact dict, TexturePacker Hash or Aseprite array."""
+    out: dict = {}
+
+    def pick_rect(d) -> tuple | None:
+        if not isinstance(d, dict):
+            return None
+        src = d.get("frame") if isinstance(d.get("frame"), dict) else d
+        if not all(k in src for k in ("x", "y", "w", "h")):
+            return None
+        x, y, w, h = _num_or_zero(src.get("x")), _num_or_zero(src.get("y")), _num_or_zero(src.get("w")), _num_or_zero(src.get("h"))
+        if w <= 0 or h <= 0 or x < 0 or y < 0:
+            return None
+        return (x, y, w, h)
+
+    if isinstance(raw_frames, dict):
+        for fn, fd in raw_frames.items():
+            r = pick_rect(fd)
+            if r:
+                out[str(fn)] = r
+    elif isinstance(raw_frames, list):
+        for item in raw_frames:
+            if not isinstance(item, dict):
+                continue
+            nm = str(item.get("filename", item.get("name", "")))
+            r = pick_rect(item)
+            if nm and r:
+                out[nm] = r
+    return out
+
+
+def validate_visual(dv: dict) -> str:
+    """Python mirror of ContentDB._validate_visual()."""
+    kind = str(dv.get("kind", "single"))
+    if kind not in ("single", "sheet", "atlas"):
+        return f"未知 kind={kind}"
+    tex = str(dv.get("texture", ""))
+    if not tex:
+        return "缺少 texture"
+    if not (tex.startswith("res://") or tex.startswith("user://")):
+        return "texture 必须是 res:// 或 user:// 路径"
+    if not visual_texture_exists(tex):
+        return f"贴图文件不存在：{tex}"
+    if kind == "sheet":
+        fr = dv.get("frame")
+        if not isinstance(fr, dict) or _num_or_zero(fr.get("w")) <= 0 or _num_or_zero(fr.get("h")) <= 0:
+            return "sheet 需要 frame.w 与 frame.h（> 0）"
+        anims = dv.get("anim")
+        if not isinstance(anims, dict) or not anims:
+            return "sheet 需要 anim（动画表）"
+        for an, a in anims.items():
+            if not isinstance(a, dict):
+                return f"anim.{an} 应为对象"
+            if _int_or_zero(a.get("row", 0)) < 0:
+                return f"anim.{an}.row 不能为负"
+            if _int_or_zero(a.get("frames", 0)) < 1:
+                return f"anim.{an}.frames 必须 >= 1"
+            if _num_or_zero(a.get("fps", 0)) <= 0:
+                return f"anim.{an}.fps 必须 > 0"
+    elif kind == "atlas":
+        frames = dv.get("frames")
+        if frames is None or (isinstance(frames, (dict, list)) and not frames) or not isinstance(frames, (dict, list)):
+            return "atlas 需要 frames（帧区域表）"
+        frame_map = _atlas_frame_map(frames)
+        if not frame_map:
+            return "atlas 的 frames 没有有效的帧区域（需要 x/y/w/h）"
+        anims = dv.get("anim")
+        if not isinstance(anims, dict) or not anims:
+            return "atlas 需要 anim（动画表）"
+        for an, a in anims.items():
+            names = []
+            fps = 8.0
+            if isinstance(a, list):
+                names = a
+            elif isinstance(a, dict):
+                if not isinstance(a.get("frames"), list):
+                    return f"anim.{an}.frames 应为帧名数组"
+                names = a["frames"]
+                fps = _num_or_zero(a.get("fps", 8.0))
+            else:
+                return f"anim.{an} 格式无效"
+            if not names:
+                return f"anim.{an} 没有帧"
+            if fps <= 0:
+                return f"anim.{an}.fps 必须 > 0"
+            for nm in names:
+                if str(nm) not in frame_map:
+                    return f"anim.{an} 引用了不存在的帧 {nm}"
+    return ""
+
+
 def merge_content(state: dict) -> dict:
     errors: list[str] = []
     warnings: list[str] = []
@@ -567,6 +681,12 @@ def merge_content(state: dict) -> dict:
         if bad:
             drop("events", eid, bad)
 
+    for vid in list(orders["visuals"]):
+        d = tables["visuals"].get(vid, {})
+        bad = validate_visual(d)
+        if bad:
+            drop("visuals", vid, bad)
+
     if not stage_order:
         errors.append("[levels] 至少需要定义一个关卡")
     else:
@@ -710,6 +830,7 @@ def validation_summary(state: dict) -> dict:
             "skills": len(m["orders"]["skills"]),
             "notices": len(m["orders"]["notices"]),
             "events": len(m["orders"]["events"]),
+            "visuals": len(m["orders"]["visuals"]),
             "stages": len(m["levels"]["stage_order"]),
         },
     }
@@ -1078,6 +1199,7 @@ class AdminHandler(BaseHTTPRequestHandler):
             "upgrades": [{"id": k, "name": v.get("name", k)} for k, v in base["upgrades"].items()],
             "heroes": [{"id": k, "name": v.get("name", k)} for k, v in base["heroes"].items()],
             "skills": [{"id": k, "name": v.get("name", k)} for k, v in base["skills"].items()],
+            "visuals": [{"id": k, "kind": v.get("kind", "single"), "texture": v.get("texture", "")} for k, v in base["visuals"].items()],
             "stats": list((config or {}).get("base_stats", {}).keys()) if isinstance(config, dict) else [],
             "stages": stages,
         })
@@ -1167,7 +1289,7 @@ class AdminHandler(BaseHTTPRequestHandler):
 # =====================================================================
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="汉末守城录 · 本地内容管理后台")
+    parser = argparse.ArgumentParser(description="汉末.起源 · 本地内容管理后台")
     parser.add_argument("--port", type=int, default=8765, help="监听端口（默认 8765，被占用时自动顺延）")
     parser.add_argument("--no-open", action="store_true", help="不自动打开浏览器")
     parser.add_argument("--verbose", action="store_true", help="打印访问日志")
@@ -1192,7 +1314,7 @@ def main() -> None:
 
     url = f"http://127.0.0.1:{port}/"
     print("=" * 56)
-    print("  汉末守城录 · 内容管理后台")
+    print("  汉末.起源 · 内容管理后台")
     print("=" * 56)
     print(f"  项目目录 : {ROOT}")
     print(f"  基础内容 : {CONTENT_DIR}")

@@ -5,6 +5,27 @@ extends Node2D
 const FONT_BODY: Font = preload("res://assets/fonts/NotoSansSC.ttf")
 const FONT_SERIF: Font = preload("res://assets/fonts/NotoSerifSC.ttf")
 
+
+class SpriteCanvas extends Node2D:
+	## One wall hero's sprite frame; a child node so each sprite can pick its own texture_filter.
+	var texture: Texture2D = null
+	var region: Rect2 = Rect2()
+	var dest: Rect2 = Rect2()
+
+	func _draw() -> void:
+		if texture != null:
+			draw_texture_rect_region(texture, dest, region)
+
+
+class PainterLayer extends Node2D:
+	## Draws hero name tags above the sprite children (children render after the parent's _draw).
+	var painter: Callable
+
+	func _draw() -> void:
+		if painter.is_valid():
+			painter.call(self)
+
+
 var archer_fire: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var wall_heroes: Dictionary = {}
 var hit_flash: float = 0.0
@@ -12,11 +33,23 @@ var hp_ratio: float = 1.0
 var drum_active: bool = false
 var _time: float = 0.0
 var db: ContentDB = null
+var visuals: VisualLibrary = null
+var _hero_sprites: Node2D = null
+var _label_layer: PainterLayer = null
 
 
 func _ready() -> void:
 	if db == null:
 		db = ContentDB.shared()
+	if visuals == null:
+		visuals = VisualLibrary.new(db)
+	_hero_sprites = Node2D.new()
+	_hero_sprites.name = "HeroSprites"
+	add_child(_hero_sprites)
+	_label_layer = PainterLayer.new()
+	_label_layer.name = "HeroLabels"
+	_label_layer.painter = Callable(self, "_paint_hero_labels")
+	add_child(_label_layer)
 	_sync_archer_fire()
 	queue_redraw()
 
@@ -81,7 +114,55 @@ func _process(delta: float) -> void:
 			archer_fire[i] = maxf(0.0, archer_fire[i] - delta)
 	if hit_flash > 0.0:
 		hit_flash = maxf(0.0, hit_flash - delta)
+	_sync_hero_sprites()
+	if _label_layer != null:
+		_label_layer.queue_redraw()
 	queue_redraw()
+
+
+func _hero_visual_id(hero_id: String) -> String:
+	return String(db.hero_def(hero_id).get("visual", hero_id))
+
+
+func _uses_sprite(hero_id: String) -> bool:
+	return db != null and visuals != null and visuals.has_sprite(_hero_visual_id(hero_id))
+
+
+## Keeps one SpriteCanvas child per recruited hero whose visual resolves to a sprite.
+func _sync_hero_sprites() -> void:
+	if db == null or visuals == null or _hero_sprites == null:
+		return
+	var wanted: Dictionary = {}
+	var n: int = mini(db.hero_order.size(), db.wall_hero_spots.size())
+	for i in n:
+		var id: String = db.hero_order[i]
+		if int(wall_heroes.get(id, 0)) <= 0:
+			continue
+		var vid: String = _hero_visual_id(id)
+		if not visuals.has_sprite(vid):
+			continue
+		wanted[id] = {"visual": vid, "pos": db.wall_hero_spots[i]}
+	for child in _hero_sprites.get_children():
+		if not wanted.has(String(child.name)):
+			_hero_sprites.remove_child(child)
+			child.queue_free()
+	for id in wanted.keys():
+		var w: Dictionary = wanted[id]
+		var vid2: String = String(w["visual"])
+		var spr: SpriteCanvas = _hero_sprites.get_node_or_null(NodePath(String(id))) as SpriteCanvas
+		if spr == null:
+			spr = SpriteCanvas.new()
+			spr.name = String(id)
+			_hero_sprites.add_child(spr)
+		var frame: Dictionary = visuals.frame_for(vid2, "idle", _time)
+		if frame.is_empty():
+			continue
+		spr.position = w["pos"]
+		spr.texture_filter = visuals.filter_of(vid2)
+		spr.texture = frame["texture"]
+		spr.region = frame["region"]
+		spr.dest = VisualLibrary.dest_rect(frame, Vector2.ZERO, 1.0)
+		spr.queue_redraw()
 
 
 func _draw() -> void:
@@ -236,11 +317,36 @@ func _draw_wall_heroes() -> void:
 		var lvl: int = int(wall_heroes.get(id, 0))
 		if lvl <= 0:
 			continue
+		if _uses_sprite(id):
+			continue
 		var pos: Vector2 = db.wall_hero_spots[i]
-		_draw_wall_hero(id, pos, 0.92, lvl)
+		_draw_wall_hero(id, pos, 0.92)
 
 
-func _draw_wall_hero(id: String, pos: Vector2, s: float, lvl: int) -> void:
+## Name + level tags for every recruited wall hero, painted above the sprite children.
+func _paint_hero_labels(canvas: CanvasItem) -> void:
+	if db == null:
+		return
+	var n: int = mini(db.hero_order.size(), db.wall_hero_spots.size())
+	for i in n:
+		var id: String = db.hero_order[i]
+		var lvl: int = int(wall_heroes.get(id, 0))
+		if lvl <= 0:
+			continue
+		var pos: Vector2 = db.wall_hero_spots[i]
+		var d: Dictionary = db.hero_def(id)
+		var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
+		var nm: String = String(d.get("name", id))
+		# Sprite heroes are taller than the vector figures, so their tag floats a little higher.
+		var tag_y: float = -100.0 if _uses_sprite(id) else -86.0
+		canvas.draw_set_transform(pos, 0.0, Vector2(0.92, 0.92))
+		canvas.draw_string_outline(FONT_BODY, Vector2(-40, tag_y), nm, HORIZONTAL_ALIGNMENT_CENTER, 80, 13, 4, Color(0.05, 0.04, 0.05, 0.9))
+		canvas.draw_string(FONT_BODY, Vector2(-40, tag_y), nm, HORIZONTAL_ALIGNMENT_CENTER, 80, 13, accent.lightened(0.25))
+		canvas.draw_string(FONT_BODY, Vector2(-40, tag_y + 13.0), "Lv.%d" % lvl, HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color("#d8c9a8"))
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_wall_hero(id: String, pos: Vector2, s: float) -> void:
 	var d: Dictionary = db.hero_def(id)
 	var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
 	draw_set_transform(pos, 0.0, Vector2(s, s))
@@ -264,11 +370,6 @@ func _draw_wall_hero(id: String, pos: Vector2, s: float, lvl: int) -> void:
 			_draw_hua_tuo(accent)
 		_:
 			_draw_generic_hero(accent, String(d.get("glyph", "")))
-	# name tag
-	var nm: String = String(d.get("name", id))
-	draw_string_outline(FONT_BODY, Vector2(-40, -86), nm, HORIZONTAL_ALIGNMENT_CENTER, 80, 13, 4, Color(0.05, 0.04, 0.05, 0.9))
-	draw_string(FONT_BODY, Vector2(-40, -86), nm, HORIZONTAL_ALIGNMENT_CENTER, 80, 13, accent.lightened(0.25))
-	draw_string(FONT_BODY, Vector2(-40, -73), "Lv.%d" % lvl, HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color("#d8c9a8"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

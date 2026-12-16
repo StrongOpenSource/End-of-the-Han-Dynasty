@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless logic tests for 汉末守城录: content database, mod overlay, service modules,
+## Headless logic tests for 汉末.起源: content database, mod overlay, service modules,
 ## event engine, run state and save migration.
 ## Run: godot --headless --path . --script res://tests/test_logic.gd
 
@@ -7,6 +7,7 @@ const TEST_SAVE := "user://test_save.json"
 const TMP_MODS_A := "user://test_mods_a"
 const TMP_MODS_B := "user://test_mods_b"
 const TMP_MODS_C := "user://test_mods_c"
+const TMP_MODS_D := "user://test_mods_d"
 
 var _pass: int = 0
 var _fail: int = 0
@@ -19,6 +20,7 @@ func _initialize() -> void:
 	_test_content_overlay()
 	_test_mod_dependencies()
 	_test_validation_drops()
+	_test_visuals()
 	_test_events()
 	_test_run_state_purchases()
 	_test_run_state_roundtrip()
@@ -81,7 +83,7 @@ func _remove_dir_recursive(path: String) -> void:
 
 
 func _cleanup_tmp() -> void:
-	for d in [TMP_MODS_A, TMP_MODS_B, TMP_MODS_C]:
+	for d in [TMP_MODS_A, TMP_MODS_B, TMP_MODS_C, TMP_MODS_D]:
 		_remove_dir_recursive(d)
 
 
@@ -622,6 +624,107 @@ func _test_validation_drops() -> void:
 	# Base content untouched and still valid.
 	_ok(db.hero_order.size() == 5 and db.enemy_order.size() == 12, "base records survive bad mod")
 	_eq(db.event_order.size(), 7, "no bad events added")
+
+
+func _test_visuals() -> void:
+	# --- Base pack ships no sprite records: every visual keeps the procedural vector art ---
+	var base_db: ContentDB = ContentDB.shared()
+	_eq(base_db.visual_order.size(), 0, "base pack defines no visuals")
+	var base_vl := VisualLibrary.new(base_db)
+	_ok(not base_vl.has_sprite("huangjin"), "base huangjin has no sprite")
+	_ok(base_vl.frame_for("huangjin", "walk", 0.0).is_empty(), "frame_for returns {} without a sprite record")
+
+	# --- Example mod ships a 2x2 sheet sprite for taishi_ci ---
+	var mods: Array[Dictionary] = ModLoader.scan()
+	var ex_db := ContentDB.new()
+	ex_db.load_content("res://content", mods, {"example_mod": true})
+	_eq(ex_db.errors.size(), 0, "example mod with visuals loads clean: %s" % str(ex_db.errors))
+	_ok(ex_db.visual_order.has("taishi_ci"), "example_mod adds visual taishi_ci")
+	_eq(String(ex_db.visual_def("taishi_ci").get("kind", "")), "sheet", "taishi_ci visual kind")
+	var vl := VisualLibrary.new(ex_db)
+	_ok(vl.has_sprite("taishi_ci"), "VisualLibrary resolves taishi_ci sprite")
+	_ok(not vl.has_sprite("huangjin"), "enemies without a visual record stay vector")
+	_eq(vl.anim_names("taishi_ci").size(), 2, "taishi_ci has 2 anims")
+	var f0: Dictionary = vl.frame_for("taishi_ci", "idle", 0.0)
+	_ok(not f0.is_empty(), "taishi_ci idle frame resolves")
+	_eq(f0.get("region", Rect2()), Rect2(0, 0, 32, 44), "taishi_ci idle frame 0 region")
+	_eq(String(f0.get("anim", "")), "idle", "taishi_ci idle anim chosen")
+	_eq(f0.get("frame_size", Vector2.ZERO), Vector2(32, 44), "taishi_ci frame size")
+	_eq(f0.get("anchor", Vector2.ZERO), Vector2(0.5, 1.0), "taishi_ci anchor")
+	_eq(f0.get("scale", Vector2.ZERO), Vector2(2.0, 2.0), "taishi_ci scale")
+	_eq(vl.filter_of("taishi_ci"), CanvasItem.TEXTURE_FILTER_NEAREST, "taishi_ci nearest filter")
+	_ok(f0.get("texture") is Texture2D, "taishi_ci frame carries a Texture2D")
+	var f1: Dictionary = vl.frame_for("taishi_ci", "idle", 0.5)
+	_eq(f1.get("region", Rect2()), Rect2(32, 0, 32, 44), "taishi_ci idle frame 1 at t=0.5 (fps 2.5)")
+	var fa: Dictionary = vl.frame_for("taishi_ci", "attack", 0.0)
+	_eq(fa.get("region", Rect2()), Rect2(0, 44, 32, 44), "taishi_ci attack uses row 1")
+	_eq(String(fa.get("anim", "")), "attack", "attack anim chosen")
+	var fw: Dictionary = vl.frame_for("taishi_ci", "walk", 0.0)
+	_eq(String(fw.get("anim", "")), "idle", "missing walk anim falls back to idle")
+	_eq(VisualLibrary.dest_rect(f0, Vector2(100, 200), 1.0), Rect2(68, 112, 64, 88), "dest_rect puts feet anchor on origin")
+	_eq(VisualLibrary.dest_rect(f0, Vector2.ZERO, 0.5), Rect2(-16, -44, 32, 44), "dest_rect respects body_scale")
+
+	# --- Custom temp mod: single + atlas (raw user:// PNG) and bad records dropped ---
+	var base: String = TMP_MODS_D.path_join("visual_mod")
+	_write_json(base.path_join("mod.json"), {"id": "visual_mod", "name": "视觉测试", "version": "0.1", "enabled_by_default": true})
+	var img := Image.create(24, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.9, 0.3, 0.2, 1.0))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(base.path_join("sprites")))
+	img.save_png(base.path_join("sprites/atlas.png"))
+	var tex_user: String = "user://test_mods_d/visual_mod/sprites/atlas.png"
+	_write_json(base.path_join("content/visuals.json"), [
+		{"id": "single_ok", "kind": "single", "texture": tex_user, "anchor": [0.5, 0.5], "scale": [1.5, 1.5]},
+		{"id": "atlas_ok", "kind": "atlas", "texture": tex_user,
+			"frames": {"a0": {"x": 0, "y": 0, "w": 12, "h": 16}, "a1": {"x": 12, "y": 0, "w": 12, "h": 16}},
+			"anim": {"idle": {"frames": ["a0", "a1"], "fps": 4.0}, "attack": ["a1"]}},
+		{"id": "atlas_tp", "kind": "atlas", "texture": tex_user,
+			"frames": {"tp0": {"frame": {"x": 0, "y": 0, "w": 12, "h": 16}, "rotated": false}, "tp1": {"frame": {"x": 12, "y": 0, "w": 12, "h": 16}, "rotated": false}},
+			"anim": {"idle": {"frames": ["tp0", "tp1"], "fps": 4.0}}},
+		{"id": "atlas_ase", "kind": "atlas", "texture": tex_user,
+			"frames": [{"filename": "ase0", "frame": {"x": 0, "y": 0, "w": 12, "h": 16}, "duration": 100}, {"filename": "ase1", "frame": {"x": 12, "y": 0, "w": 12, "h": 16}, "duration": 100}],
+			"anim": {"idle": {"frames": ["ase0", "ase1"], "fps": 5.0}}},
+		{"id": "bad_kind", "kind": "spine", "texture": tex_user},
+		{"id": "bad_missing", "kind": "single", "texture": "user://test_mods_d/visual_mod/sprites/nope.png"},
+		{"id": "bad_prefix", "kind": "single", "texture": "C:/Windows/win.ini"},
+		{"id": "bad_sheet", "kind": "sheet", "texture": tex_user, "frame": {"w": 0, "h": 10}, "anim": {"idle": {"row": 0, "frames": 1, "fps": 4}}},
+		{"id": "bad_atlas", "kind": "atlas", "texture": tex_user,
+			"frames": {"a0": {"x": 0, "y": 0, "w": 12, "h": 16}}, "anim": {"idle": {"frames": ["a0", "missing_frame"], "fps": 4}}},
+		{"id": "removed_visual", "kind": "single", "texture": tex_user},
+		{"id": "removed_visual", "remove": true},
+	])
+	var vmods: Array[Dictionary] = ModLoader.scan([TMP_MODS_D])
+	var vdb := ContentDB.new()
+	vdb.load_content("res://content", vmods, {"visual_mod": true})
+	_ok(vdb.visuals.has("single_ok") and vdb.visuals.has("atlas_ok"), "valid single & atlas visuals kept")
+	_ok(vdb.visuals.has("atlas_tp") and vdb.visuals.has("atlas_ase"), "TexturePacker Hash & Aseprite array frame tables kept")
+	_ok(not vdb.visuals.has("bad_kind"), "visual with unknown kind dropped")
+	_ok(not vdb.visuals.has("bad_missing"), "visual with missing texture dropped")
+	_ok(not vdb.visuals.has("bad_prefix"), "visual with non res:// user:// path dropped")
+	_ok(not vdb.visuals.has("bad_sheet"), "sheet visual with zero frame dropped")
+	_ok(not vdb.visuals.has("bad_atlas"), "atlas visual with dangling frame name dropped")
+	_ok(not vdb.visuals.has("removed_visual"), "visual remove marker removes the record")
+	_ok(vdb.errors.size() >= 5, "visual validation recorded errors (%d)" % vdb.errors.size())
+	_eq(vdb.mod_reports.size(), 1, "visual mod report exists")
+	_ok((vdb.mod_reports[0]["errors"] as Array).size() >= 5, "mod report collects visual errors")
+	var vvl := VisualLibrary.new(vdb)
+	_ok(vvl.has_sprite("single_ok"), "single visual loads raw user:// PNG")
+	var fs: Dictionary = vvl.frame_for("single_ok", "idle", 0.0)
+	_eq(fs.get("region", Rect2()), Rect2(0, 0, 24, 16), "single visual region is the whole texture")
+	_eq(fs.get("scale", Vector2.ZERO), Vector2(1.5, 1.5), "single visual vector scale")
+	_eq(fs.get("anchor", Vector2.ZERO), Vector2(0.5, 0.5), "single visual anchor")
+	_eq(vvl.filter_of("single_ok"), CanvasItem.TEXTURE_FILTER_LINEAR, "default filter is linear")
+	var fat: Dictionary = vvl.frame_for("atlas_ok", "idle", 0.3)
+	_eq(fat.get("region", Rect2()), Rect2(12, 0, 12, 16), "atlas idle frame 1 at t=0.3 (fps 4)")
+	var fat2: Dictionary = vvl.frame_for("atlas_ok", "attack", 0.0)
+	_eq(fat2.get("region", Rect2()), Rect2(12, 0, 12, 16), "atlas array-form anim resolves")
+	_eq(String(fat2.get("anim", "")), "attack", "atlas attack anim chosen")
+	_eq(vvl.anim_names("atlas_ok").size(), 2, "atlas has 2 anims")
+	var ftp: Dictionary = vvl.frame_for("atlas_tp", "idle", 0.3)
+	_eq(ftp.get("region", Rect2()), Rect2(12, 0, 12, 16), "TexturePacker Hash frames resolve")
+	var fase: Dictionary = vvl.frame_for("atlas_ase", "idle", 0.25)
+	_eq(fase.get("region", Rect2()), Rect2(12, 0, 12, 16), "Aseprite array frames resolve (fps 5)")
+	vvl.invalidate()
+	_ok(vvl.has_sprite("atlas_ok"), "invalidate() keeps library usable")
 
 
 func _test_events() -> void:

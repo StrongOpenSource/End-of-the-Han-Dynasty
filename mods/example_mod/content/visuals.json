@@ -1,0 +1,16 @@
+[
+  {
+    "id": "taishi_ci",
+    "kind": "sheet",
+    "texture": "res://mods/example_mod/sprites/taishi_ci.png",
+    "frame": {"w": 32, "h": 44},
+    "anim": {
+      "idle": {"row": 0, "frames": 2, "fps": 2.5},
+      "attack": {"row": 1, "frames": 2, "fps": 8}
+    },
+    "anchor": [0.5, 1.0],
+    "offset": [0, 0],
+    "scale": 2.0,
+    "filter": "nearest"
+  }
+]

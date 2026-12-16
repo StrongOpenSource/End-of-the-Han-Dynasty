@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build subset CJK fonts and synthesized SFX for 汉末守城录.
+"""Build subset CJK fonts and synthesized SFX for 汉末.起源.
 
 Fonts: Noto Serif SC / Noto Sans SC (SIL OFL) subset to the characters used by the game.
 Audio: small procedural WAVs written with the Python standard library only.
@@ -22,7 +22,7 @@ FONT_SOURCES = {
     "NotoSansSC.ttf": Path(r"C:/Windows/Fonts/NotoSansSC-VF.ttf"),
 }
 EXTRA_CHARS = (
-    "汉末守城录黄巾流寇飞贼力士西凉铁骑董卓盾卫太平妖道张角华雄吕布天公将军大贤良师猛将祸国太师"
+    "汉末.起源黄巾流寇飞贼力士西凉铁骑董卓盾卫太平妖道张角华雄吕布天公将军大贤良师猛将祸国太师"
     "苍天已死关羽张飞赵云黄忠诸葛亮华佗青龙偃月刀燕人怒吼龙胆百步穿杨火计青囊强弓连弩破甲城防主将"
     "铜钱城墙备战迎战速度暂停音效击杀波次下一波来敌首领来袭登城助战新的征程继续守城退出游戏暂歇"
     "重整旗鼓返回标题最高守至斩敌尚在冷却敌军未至稍候再用不足解锁此计策已击退赏金即将伏诛再战负伤"

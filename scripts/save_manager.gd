@@ -1,6 +1,6 @@
 class_name SaveManager
 extends RefCounted
-## Versioned, crash-safe save file for 汉末守城录.
+## Versioned, crash-safe save file for 汉末.起源.
 ## File shape: {"version": 2, "best_wave": int, "run": {RunState dict} | null}
 ## Version 1 saves (single "gold" field, integer total_earned) are migrated on load.
 

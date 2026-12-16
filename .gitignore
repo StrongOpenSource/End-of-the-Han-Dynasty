@@ -7,3 +7,6 @@ __pycache__/
 
 # 临时文件
 *.tmp
+
+# 本地管理后台走查截图（含本机路径，不要提交）
+tests/admin_screenshots/

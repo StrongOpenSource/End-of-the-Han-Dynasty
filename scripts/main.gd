@@ -1,5 +1,5 @@
 extends Node2D
-## 汉末守城录 — main controller: run state, wave pacing, combat simulation and saves.
+## 汉末.起源 — main controller: run state, wave pacing, combat simulation and saves.
 ##
 ## Content (heroes, stratagems, enemies, upgrades, currencies, stages, notices, events) lives in
 ## res://content/*.json and enabled mods, loaded by ContentDB. Gameplay rules are split into
@@ -23,6 +23,7 @@ var stages: StageModule = null
 var notices: NoticeModule = null
 var events: EventEngine = null
 var runner: ActionRunner = null
+var visuals: VisualLibrary = null
 
 var state: RunState = null
 var game_state: String = "title"  # title / playing / paused / game_over
@@ -100,7 +101,16 @@ func _ready() -> void:
 	hud.show_title(bool(meta["has_save"]), best_wave)
 
 
+func _main_hero_visual() -> String:
+	return String(db.main_hero.get("visual", db.main_hero.get("id", "guan_yu")))
+
+
 func _init_modules() -> void:
+	if visuals == null:
+		visuals = VisualLibrary.new(db)
+	else:
+		visuals.db = db
+		visuals.invalidate()
 	currencies = CurrencyModule.new(db)
 	upgrades = UpgradeModule.new(db, currencies)
 	heroes = HeroModule.new(db, currencies)
@@ -141,6 +151,11 @@ func _keycode_of(key_name: String) -> int:
 func reload_content() -> void:
 	db.reload()
 	_init_modules()
+	if castle != null:
+		castle.db = db
+		castle.visuals = visuals
+	if hero_unit != null:
+		hero_unit.configure_visuals(visuals, _main_hero_visual())
 	if state != null:
 		events.bind(state)
 		for id in skills.order():
@@ -168,6 +183,8 @@ func _build_scene() -> void:
 	castle = CastleView.new()
 	castle.name = "Castle"
 	castle.z_index = 0
+	castle.db = db
+	castle.visuals = visuals
 	world.add_child(castle)
 
 	units_root = Node2D.new()
@@ -181,6 +198,7 @@ func _build_scene() -> void:
 	hero_unit.position = Vector2(db.hero_x, db.ground_y)
 	hero_unit.visible = false
 	units_root.add_child(hero_unit)
+	hero_unit.configure_visuals(visuals, _main_hero_visual())
 
 	proj_root = Node2D.new()
 	proj_root.name = "Projectiles"
@@ -585,7 +603,7 @@ func _spawn_enemy(type_id: String) -> void:
 	var is_boss: bool = bool(stats["is_boss"])
 	var lane: float = 0.0 if is_boss else _rng.randf_range(-22.0, 22.0)
 	var enemy := Enemy.new()
-	enemy.setup(stats, lane)
+	enemy.setup(stats, lane, visuals)
 	enemy.position = Vector2(db.spawn_x + _rng.randf_range(0.0, 26.0), db.ground_y + lane)
 	if is_boss:
 		enemy.stop_x = 30.0

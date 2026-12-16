@@ -1,4 +1,4 @@
-# 汉末守城录 · 模块化与模组开发指南
+# 汉末.起源 · 模块化与模组开发指南
 
 这份文档说明游戏的数据驱动结构：**所有内容都在 `content/*.json` 里，主代码只负责解释规则**。增删改英雄、计策、关卡、货币、公告、事件、敌人、强化，通常只需要改 JSON，不需要动 `scripts/` 下的任何代码；模组则把同样格式的 JSON 放进独立文件夹即可叠加。
 
@@ -31,7 +31,7 @@ content/*.json  +  mods/<模组>/content/*.json
 ```
 
 - **基础内容包**：`content/`（`pack.json` + 各内容表 + `config.json`）。
-- **模组**：`mods/<id>/mod.json` + `mods/<id>/content/*.json`（与基础包同 schema）。内置模组在 `res://mods`，玩家模组放在 `user://mods`（Windows 下通常是 `%APPDATA%\Godot\app_userdata\汉末守城录\mods`）。同 id 时 `user://` 覆盖 `res://`。
+- **模组**：`mods/<id>/mod.json` + `mods/<id>/content/*.json`（与基础包同 schema）。内置模组在 `res://mods`，玩家模组放在 `user://mods`（Windows 下通常是 `%APPDATA%\Godot\app_userdata\汉末.起源\mods`）。同 id 时 `user://` 覆盖 `res://`。
 - **启用状态**：`user://mods.json`，可在标题界面的「模组管理」面板里开关，切换后立即重载内容与界面。
 - **数值与公式**：全部在 JSON 中；`tools/gen_wave_spec.py` 直接读取 `content/` 生成曲线检查用的 `tools/td_spec.json`。
 
@@ -49,6 +49,7 @@ content/*.json  +  mods/<模组>/content/*.json
 | 新增货币 | `content/currencies.json` | 追加记录（如 `merit` 军功），花费里写 `{"gold": 520, "merit": 3}` 即可多货币结算 |
 | 新增公告 | `content/notices.json` | `placement: "title"` 进标题军情榜；`placement: "play"` 由事件/动作 `show_notice` 触发 |
 | 新增事件规则 | `content/events.json` | 写 `trigger` + `conditions` + `actions`，可选 `once` / `cooldown` / `every` |
+| 给角色换贴图（可选） | `content/visuals.json` | 按 `visual` 键登记 `single` / `sheet` / `atlas` 贴图，未定义的角色保持矢量绘制（见 4.10） |
 | 新增敌人 / 首领 | `content/enemies.json` | 普通敌人加进关卡 `pool`；首领设 `"boss": true` 并加进关卡 `bosses` |
 | 新增强化线 | `content/upgrades.json` | 写 `effects`（引用 `config.json → base_stats` 里的属性名） |
 | 改数值基线 | `content/config.json` | `base_stats`、`main_hero`、`archers`、`early_call` 等 |
@@ -322,6 +323,48 @@ content/*.json  +  mods/<模组>/content/*.json
 - `base_stats`：所有强化的基础属性（`wall_max_hp`、`archer_damage`、`archer_interval`、`archer_crit_chance`、`archer_crit_mult`、`archer_pierce`、`hero_max_hp`、`hero_damage`、`hero_interval`）。新增强化只能引用这里已有的属性名。
 - `early_call`：`base` + `per_second` × 剩余备战秒数。
 
+### 4.10 `visuals.json` — 贴图视觉层（可选）
+
+默认所有角色都是运行时矢量绘制（`_draw()`）。如果想让某个 `visual` 改用位图，在 `content/visuals.json`（或模组的 `content/visuals.json`）追加记录，`id` 必须等于武将 / 敌人的 `visual` 字段值：
+
+| 字段 | 说明 |
+| --- | --- |
+| `id` | 视觉键：对应 `heroes.json` / `enemies.json` 的 `visual`，或 `config.json → main_hero.visual` |
+| `kind` | `single`（单图）/ `sheet`（网格序列帧）/ `atlas`（图集帧表） |
+| `texture` | `res://` 或 `user://` 图片路径（PNG / WebP / JPG 均可；`user://` 下未导入的图片也能直接读取） |
+| `filter` | `linear`（默认，手绘 / 高清）或 `nearest`（像素画） |
+| `anchor` | 归一化锚点 `[x, y]`，默认 `[0.5, 1.0]`（贴图底边中点 = 角色脚底） |
+| `offset` | 锚点额外像素偏移 `[x, y]`，默认 `[0, 0]` |
+| `scale` | 缩放，数字或 `[x, y]`，默认 `1` |
+| `frame` | 仅 `sheet`：单帧尺寸 `{"w": 32, "h": 44}` |
+| `frames` | 仅 `atlas`：帧区域表，支持 `{帧名: {x, y, w, h}}`、TexturePacker JSON Hash 的 `{帧名: {frame: {x, y, w, h}}}`、Aseprite 导出的数组 `[{filename, frame: {x, y, w, h}}]` |
+| `anim` | 动画表：`sheet` 写 `{动画名: {row, frames, fps}}`（可选 `col` 指定起始列）；`atlas` 写 `{动画名: {frames: [帧名…], fps}}`（也可直接写帧名数组，fps 默认 8） |
+
+示例（`mods/example_mod/content/visuals.json`）：
+
+```json
+[
+  {
+    "id": "taishi_ci",
+    "kind": "sheet",
+    "texture": "res://mods/example_mod/sprites/taishi_ci.png",
+    "frame": {"w": 32, "h": 44},
+    "anim": {
+      "idle": {"row": 0, "frames": 2, "fps": 2.5},
+      "attack": {"row": 1, "frames": 2, "fps": 8}
+    },
+    "anchor": [0.5, 1.0], "offset": [0, 0], "scale": 2.0, "filter": "nearest"
+  }
+]
+```
+
+- **动画名**：`idle`（待机）、`walk`（行走，仅敌人）、`attack`（攻击，敌人 / 主将）、`down`（负伤，仅主将）。缺失时自动回退：`attack → walk → idle`、`walk → idle`、`down → idle`。
+- **接入范围**：敌人（`enemy.gd`：按移动 / 攻击状态切 `walk` / `attack` / `idle`，叠加受击闪白与死亡补间）、墙上武将（`castle_view.gd`：`idle` 帧动画，每个贴图武将使用独立子节点以支持 `nearest`）、主将（`hero_unit.gd`：`idle` / `attack` / `down`）。背景、特效、投射物仍为矢量绘制。
+- **回退**：`visuals.json` 没有对应记录、贴图文件不存在或记录校验失败（`ContentDB` 报错并丢弃该条）时，自动使用原有的 `_draw()` 矢量绘制，不会崩溃。
+- **模组**：模组可自带 `sprites/` 目录并在自己的 `content/visuals.json` 中新增或覆盖任意 `visual`（同 `id` 深合并，`{"id": "...", "remove": true}` 可移除）。内置模组路径写 `res://mods/<id>/sprites/…`，用户模组写 `user://mods/<id>/sprites/…`。
+- **像素画**：把 `filter` 设为 `nearest`（只作用于该贴图节点，不影响矢量绘制与字体）；`scale` 用整数倍（如 `2.0`）保持像素清晰。
+- **导出提示**：Aseprite 可用 `aseprite -b hero.aseprite --sheet hero.png --data hero.json` 导出图集 + 帧表，把 JSON 的 `frames` 与帧名填进 `atlas` 记录即可；TexturePacker 的 JSON Hash `frames` 可直接粘贴。示例素材由 `python tools/gen_demo_sprites.py` 生成（纯标准库写 PNG，2×2 帧：上排 idle、下排 attack）。
+
 ---
 
 ## 5. 动作 `actions`（ActionRunner）
@@ -370,11 +413,14 @@ content/*.json  +  mods/<模组>/content/*.json
 ```
 mods/example_mod/
 ├── mod.json
+├── sprites/
+│   └── taishi_ci.png        贴图素材（可选，2×2 像素序列帧）
 └── content/
     ├── currencies.json
     ├── heroes.json
     ├── events.json
-    └── notices.json
+    ├── notices.json
+    └── visuals.json         贴图视觉定义（可选，把 taishi_ci 换成贴图）
 ```
 
 `mod.json` 字段：
@@ -392,7 +438,7 @@ mods/example_mod/
 
 ### 6.2 安装玩家模组
 
-1. 把模组文件夹放进 `user://mods/`（Windows：`%APPDATA%\Godot\app_userdata\汉末守城录\mods\<文件夹>\`，里面直接是 `mod.json` 与 `content/`）；
+1. 把模组文件夹放进 `user://mods/`（Windows：`%APPDATA%\Godot\app_userdata\汉末.起源\mods\<文件夹>\`，里面直接是 `mod.json` 与 `content/`）；
 2. 打开游戏标题界面 →「模组管理」→ 点该模组右侧「启用」；
 3. 内容立即重载（HUD 的货币栏、强化/武将卡、计策按钮、标题军情榜都会按新内容重建），下次启动保持启用。
 
@@ -491,7 +537,7 @@ python tools/gen_assets.py
 | 页面 | 能做什么 |
 | --- | --- |
 | 概览 | 各内容表记录数、基础内容包信息、模组启用状态、校验结果、当前生效内容包顺序、所有路径一览 |
-| 基础内容（货币/强化/武将/敌人/计策/公告/事件） | 左侧列表 + 搜索；**结构化表单**与**完整 JSON** 双模式双向同步；新建 / 保存 / 撤销 / 删除；列表上直接标出「被模组覆盖 / 未生效」 |
+| 基础内容（货币/强化/武将/敌人/计策/公告/事件/视觉） | 左侧列表 + 搜索；**结构化表单**与**完整 JSON** 双模式双向同步；新建 / 保存 / 撤销 / 删除；列表上直接标出「被模组覆盖 / 未生效」 |
 | 关卡 | `defaults`（波数、无尽、成长系数、清场奖励、首领间隔、波次池、首领轮换…）、`default_stage`、`stages` 增删改；单关可覆盖默认字段（留空即继承） |
 | 配置 / 内容包 | `config.json`（布局、主将、弓手、`base_stats`、提前迎战…）与 `pack.json` 的通用对象表单（数字/文本/布尔/数组 JSON），支持新增/删除任意字段 |
 | 模组管理 | 新建（内置 `mods/` 或用户 `user://mods`，可选依赖模组）、启停开关（写 `user://mods.json`）、复制、删除（带确认） |
@@ -510,6 +556,7 @@ python tools/gen_assets.py
 - **条件 `conditions`**：按 `type` 显示可用字段（`wave/kills/run_time` 比较、`flag`、`currency`、`wall_ratio`、`upgrade_level`、`hero_level`、`chance`、`payload`、`stage`），支持 `negate` 取反。
 - **效果 `effects`**：属性下拉（来自 `config.base_stats`）+ `add_per_level / mul_per_level / set / min / max / cap`。
 - **公告**：`placement=title` 与 `placement=play`（`toast` / `banner`）字段随选项切换；`sound` 下拉来自音效名解析。
+- **视觉 `visuals`**：`kind` 切换显示单帧尺寸 `frame` + 动画表 `anim`（sheet）或帧区域表 `frames` + 动画表 `anim`（atlas）；`anchor` / `offset` 用向量输入；校验会检查贴图文件是否存在、帧名是否齐全。
 - **解锁 `unlock`**：`wave / flag / hero` 任填；**依赖模组**：chips + 下拉添加。
 - **JSON 面板**：任何记录/文件都可直接编辑完整 JSON，点「应用 JSON 到表单」即回填表单；保存时若 JSON 框有未应用的修改会自动先解析应用（解析失败会阻止保存并报错）。
 
@@ -538,5 +585,6 @@ python tools/gen_assets.py
 ### 10.4 后台自身验证
 
 - 已用无头 Chromium 对后台做过全流程走查（39 项检查全部通过）：概览渲染、表单↔JSON 同步、保存/撤销/删除、公告字段切换、事件条件与动作卡片、关卡增删、配置与内容包表单、新建模组 → 编辑 manifest → 新建/覆盖/删除记录 → 删除内容文件 → 启用 → 复制 → 删除、合并预览展开、字段参考、Godot 实测校验，以及全程无 JS 异常。走查前备份 `content/`、`mods/` 与 `user://mods.json`，结束后恢复。
+- 视觉（`visuals`）表另做 15 项走查（新建 → 切换 sheet → 保存 → 缺贴图报错 → 删除、示例模组视觉标签页、无 JS 异常）全部通过。
 
 `test_logic.gd` 会打印所有校验错误；若某条内容被丢弃，先看 `RESULT` 上方的 `FAIL:` 行或运行游戏打开「模组管理」查看错误列表。

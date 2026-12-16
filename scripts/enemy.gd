@@ -43,11 +43,15 @@ var _turban: Color = Color("#d7a63a")
 var _cloth: Color = Color("#6f5a45")
 var _accent: Color = Color("#b8452f")
 var _skin: Color = Color("#e3b98f")
+var _visuals: VisualLibrary = null
 
 
-func setup(stats: Dictionary, lane_offset_px: float) -> void:
+func setup(stats: Dictionary, lane_offset_px: float, visuals: VisualLibrary = null) -> void:
 	type_id = String(stats["type"])
 	visual = String(stats.get("visual", type_id))
+	_visuals = visuals
+	if _visuals != null and _visuals.has_sprite(visual):
+		texture_filter = _visuals.filter_of(visual)
 	display_name = String(stats["name"])
 	is_boss = bool(stats["is_boss"])
 	max_hp = float(stats["max_hp"])
@@ -149,6 +153,12 @@ func _draw() -> void:
 	var lunge: float = 0.0
 	if attack_anim > 0.0:
 		lunge = -9.0 * sin(attack_anim / 0.25 * PI) * s
+	# A visuals.json record with this id replaces the vector figure with a sprite (single / sheet / atlas).
+	if _visuals != null and _visuals.has_sprite(visual):
+		_draw_sprite_visual(s, bob, lunge)
+		_draw_status(s)
+		_draw_health_bar(s)
+		return
 	draw_set_transform(Vector2(0.0, bob), 0.0, Vector2.ONE)
 	# "visual" chooses the hand-drawn figure; mod enemies can reuse any existing visual or omit
 	# it to fall back to a footman tinted with their own turban / cloth / accent colours.
@@ -182,6 +192,20 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_status(s)
 	_draw_health_bar(s)
+
+
+func _draw_sprite_visual(s: float, bob: float, lunge: float) -> void:
+	var anim: String = "idle"
+	if attack_anim > 0.0:
+		anim = "attack"
+	elif moving and stun_timer <= 0.0:
+		anim = "walk"
+	var frame: Dictionary = _visuals.frame_for(visual, anim, walk_time)
+	if frame.is_empty():
+		return
+	draw_set_transform(Vector2(0.0, bob), 0.0, Vector2.ONE)
+	draw_texture_rect_region(frame["texture"], VisualLibrary.dest_rect(frame, Vector2(lunge, 0.0), s), frame["region"])
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_footman(s: float, lunge: float) -> void:

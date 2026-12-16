@@ -393,6 +393,8 @@ func _test_example_mod() -> void:
 	_ok(_main.currencies.has("merit"), "merit currency added by mod")
 	_eq(_main.currencies.name_of("merit"), "军功", "merit name")
 	_ok(_main.heroes.has("taishi_ci"), "taishi_ci added by mod")
+	_ok(_main.visuals.has_sprite("taishi_ci"), "example mod provides the taishi_ci sprite visual")
+	_ok(not _main.visuals.has_sprite("huangjin"), "built-in enemies keep vector art")
 	_eq(_main.heroes.order().size(), 6, "6 heroes with mod")
 	_eq(_main.skills.order().size(), 4, "4 skills still")
 	_eq(_main.events.order().size() if false else _main.db.event_order.size(), 10, "10 events with mod")
@@ -433,6 +435,14 @@ func _test_example_mod() -> void:
 	_ok(_main.castle.wall_heroes.has("taishi_ci"), "taishi_ci placed on wall")
 	_ok(_main.hero_timers.has("taishi_ci"), "hero timer created for taishi_ci")
 	_eq(_main.castle.wall_hero_pos("taishi_ci") != Vector2.ZERO, true, "taishi_ci has a wall spot")
+	_main.castle._process(0.1)
+	var sprite_node: Node = _main.castle._hero_sprites.get_node_or_null("taishi_ci")
+	_ok(sprite_node != null, "wall hero sprite child created for taishi_ci")
+	if sprite_node != null:
+		_ok(sprite_node.get("texture") != null, "wall hero sprite has a texture")
+		_eq(sprite_node.get("region"), Rect2(0, 0, 32, 44), "wall hero sprite region uses sheet frame")
+		_eq(sprite_node.get("dest"), Rect2(-32, -88, 64, 88), "wall hero sprite dest rect (anchor feet, scale 2)")
+		_eq(sprite_node.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "wall hero sprite uses nearest filter")
 	# Interval supply drop: every 30s from wave 5 with 50% chance.
 	_main.state.wave = 6
 	var merit_before: int = _main.state.balance("merit")
@@ -456,6 +466,7 @@ func _test_example_mod() -> void:
 	_eq(_main.db.errors.size(), 0, "content clean after disabling mod")
 	_ok(not _main.currencies.has("merit"), "merit currency removed when mod disabled")
 	_ok(not _main.heroes.has("taishi_ci"), "taishi_ci removed when mod disabled")
+	_ok(not _main.visuals.has_sprite("taishi_ci"), "taishi_ci sprite removed when mod disabled")
 	_ok(not hud._hero_cards.has("taishi_ci"), "hud card removed when mod disabled")
 	_ok(not hud._currency_labels.has("merit"), "hud currency label removed when mod disabled")
 	_eq(_main.notices.title_notices().size(), 3, "3 title notices after disable")

@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="汉末守城录"
-config/description="参考成长城堡的汉末守城塔防：招贤纳士、强化城防、施展计策，守住孤城。"
+config/name="汉末.起源"
+config/description="汉末题材守城塔防：招贤纳士、强化城防、施展计策，守住孤城。"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.0705882, 0.0627451, 0.0862745, 1)

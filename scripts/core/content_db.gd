@@ -1,6 +1,6 @@
 class_name ContentDB
 extends RefCounted
-## Central, data-driven content database for 汉末守城录.
+## Central, data-driven content database for 汉末.起源.
 ##
 ## Loads the base content pack from res://content (JSON files) and then layers every enabled
 ## mod on top (res://mods and user://mods). Records are keyed by "id":
@@ -16,7 +16,8 @@ const BASE_DIR := "res://content"
 const BUILTIN_MODS_DIR := "res://mods"
 const USER_MODS_DIR := "user://mods"
 const PACK_FILE := "pack.json"
-const TABLE_FILES: Array[String] = ["currencies", "upgrades", "heroes", "enemies", "skills", "notices", "events"]
+const TABLE_FILES: Array[String] = ["currencies", "upgrades", "heroes", "enemies", "skills", "notices", "events", "visuals"]
+const VISUAL_KINDS: Array[String] = ["single", "sheet", "atlas"]
 
 static var _shared: ContentDB = null
 
@@ -41,6 +42,8 @@ var notices: Dictionary = {}
 var notice_order: Array[String] = []
 var events: Dictionary = {}
 var event_order: Array[String] = []
+var visuals: Dictionary = {}
+var visual_order: Array[String] = []
 
 # --- Load diagnostics ---
 var errors: Array[String] = []
@@ -155,6 +158,8 @@ func _reset() -> void:
 	notice_order.clear()
 	events = {}
 	event_order.clear()
+	visuals = {}
+	visual_order.clear()
 	errors.clear()
 	warnings.clear()
 	loaded_packs.clear()
@@ -366,6 +371,7 @@ func _table_dict(table: String) -> Dictionary:
 		"skills": return skills
 		"notices": return notices
 		"events": return events
+		"visuals": return visuals
 	return {}
 
 
@@ -378,6 +384,7 @@ func _table_order(table: String) -> Array[String]:
 		"skills": return skill_order
 		"notices": return notice_order
 		"events": return event_order
+		"visuals": return visual_order
 	return []
 
 
@@ -550,6 +557,13 @@ func _validate() -> void:
 		if bad7 != "":
 			_drop("events", id, bad7)
 
+	# --- Visuals (贴图定义；缺失或非法时丢弃，节点自动回退到程序化矢量绘制) ---
+	for id in visual_order.duplicate():
+		var dv: Dictionary = visuals.get(id, {})
+		var badv: String = _validate_visual(dv)
+		if badv != "":
+			_drop("visuals", id, badv)
+
 	# --- Levels ---
 	if stage_order.is_empty():
 		errors.append("[levels] 至少需要定义一个关卡")
@@ -599,6 +613,113 @@ func _validate() -> void:
 						st["bosses"] = good_bosses
 			if bad8 != "":
 				_drop_stage(id, bad8)
+
+
+func _validate_visual(dv: Dictionary) -> String:
+	var kind: String = String(dv.get("kind", "single"))
+	if not VISUAL_KINDS.has(kind):
+		return "未知 kind=%s" % kind
+	var tex_path: String = String(dv.get("texture", ""))
+	if tex_path == "":
+		return "缺少 texture"
+	if not (tex_path.begins_with("res://") or tex_path.begins_with("user://")):
+		return "texture 必须是 res:// 或 user:// 路径"
+	if not ResourceLoader.exists(tex_path) and not FileAccess.file_exists(tex_path):
+		return "贴图文件不存在：%s" % tex_path
+	match kind:
+		"sheet":
+			var fr: Variant = dv.get("frame", null)
+			if not (fr is Dictionary) or float((fr as Dictionary).get("w", 0.0)) <= 0.0 or float((fr as Dictionary).get("h", 0.0)) <= 0.0:
+				return "sheet 需要 frame.w 与 frame.h（> 0）"
+			var anims: Variant = dv.get("anim", null)
+			if not (anims is Dictionary) or (anims as Dictionary).is_empty():
+				return "sheet 需要 anim（动画表）"
+			for an in (anims as Dictionary).keys():
+				var a: Variant = (anims as Dictionary)[an]
+				if not (a is Dictionary):
+					return "anim.%s 应为对象" % String(an)
+				var ad: Dictionary = a as Dictionary
+				if int(ad.get("row", 0)) < 0:
+					return "anim.%s.row 不能为负" % String(an)
+				if int(ad.get("frames", 0)) < 1:
+					return "anim.%s.frames 必须 >= 1" % String(an)
+				if float(ad.get("fps", 0.0)) <= 0.0:
+					return "anim.%s.fps 必须 > 0" % String(an)
+		"atlas":
+			var frames: Variant = dv.get("frames", null)
+			if frames == null or ((frames is Dictionary) and (frames as Dictionary).is_empty()) or ((frames is Array) and (frames as Array).is_empty()):
+				return "atlas 需要 frames（帧区域表）"
+			var frame_map: Dictionary = atlas_frame_map(frames)
+			if frame_map.is_empty():
+				return "atlas 的 frames 没有有效的帧区域（需要 x/y/w/h）"
+			var anims2: Variant = dv.get("anim", null)
+			if not (anims2 is Dictionary) or (anims2 as Dictionary).is_empty():
+				return "atlas 需要 anim（动画表）"
+			for an2 in (anims2 as Dictionary).keys():
+				var a2: Variant = (anims2 as Dictionary)[an2]
+				var names: Array = []
+				var fps: float = 8.0
+				if a2 is Array:
+					names = a2 as Array
+				elif a2 is Dictionary:
+					var ad2: Dictionary = a2 as Dictionary
+					if not (ad2.get("frames", null) is Array):
+						return "anim.%s.frames 应为帧名数组" % String(an2)
+					names = ad2["frames"] as Array
+					fps = float(ad2.get("fps", 8.0))
+				else:
+					return "anim.%s 格式无效" % String(an2)
+				if names.is_empty():
+					return "anim.%s 没有帧" % String(an2)
+				if fps <= 0.0:
+					return "anim.%s.fps 必须 > 0" % String(an2)
+				for nm in names:
+					if not frame_map.has(String(nm)):
+						return "anim.%s 引用了不存在的帧 %s" % [String(an2), String(nm)]
+	return ""
+
+
+## Normalises atlas frame tables from any of the accepted shapes:
+##   {"idle_0": {"x": 0, "y": 0, "w": 32, "h": 44}}                      (compact)
+##   {"idle_0": {"frame": {"x": 0, "y": 0, "w": 32, "h": 44}, ...}}      (TexturePacker JSON Hash)
+##   [{"filename": "idle_0", "frame": {"x": 0, "y": 0, "w": 32, "h": 44}}] (Aseprite JSON array)
+## Returns {frame_name: Rect2} for every valid entry.
+static func atlas_frame_map(raw_frames: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if raw_frames is Dictionary:
+		for fn in (raw_frames as Dictionary).keys():
+			var fd: Variant = (raw_frames as Dictionary)[fn]
+			if fd is Dictionary:
+				var r: Variant = _frame_rect(fd as Dictionary)
+				if r is Rect2:
+					out[String(fn)] = r
+	elif raw_frames is Array:
+		for raw in (raw_frames as Array):
+			if not (raw is Dictionary):
+				continue
+			var item: Dictionary = raw as Dictionary
+			var nm: String = String(item.get("filename", item.get("name", "")))
+			if nm == "":
+				continue
+			var r2: Variant = _frame_rect(item)
+			if r2 is Rect2:
+				out[nm] = r2
+	return out
+
+
+static func _frame_rect(d: Dictionary) -> Variant:
+	var src: Dictionary = d
+	if d.get("frame", null) is Dictionary:
+		src = d["frame"] as Dictionary
+	if not (src.has("x") and src.has("y") and src.has("w") and src.has("h")):
+		return null
+	var x: float = float(src.get("x", 0.0))
+	var y: float = float(src.get("y", 0.0))
+	var w: float = float(src.get("w", 0.0))
+	var h: float = float(src.get("h", 0.0))
+	if w <= 0.0 or h <= 0.0 or x < 0.0 or y < 0.0:
+		return null
+	return Rect2(x, y, w, h)
 
 
 func _validate_actions(actions: Array) -> String:
@@ -791,6 +912,10 @@ func event_def(id: String) -> Dictionary:
 
 func stage_def(id: String) -> Dictionary:
 	return stages.get(id, {})
+
+
+func visual_def(id: String) -> Dictionary:
+	return visuals.get(id, {})
 
 
 func default_stage() -> Dictionary:

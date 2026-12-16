@@ -1,6 +1,6 @@
 {
   "id": "han_castle_base",
-  "name": "汉末守城录 · 基础内容包",
+  "name": "汉末.起源 · 基础内容包",
   "version": "0.3.0",
   "description": "官方基础内容包：货币、强化、武将、敌人、计策、关卡波次、公告与事件规则。",
   "dependencies": []
