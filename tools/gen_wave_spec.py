@@ -6,7 +6,8 @@ so the curve check always describes the waves the game actually spawns (StageMod
 scripts/modules/stage_module.gd mirrors this algorithm).
 
 Run: python tools/gen_wave_spec.py
-Then: python ../.workbuddy-ai/skills/tower-defense/scripts/td_curve_check.py tools/td_spec.json
+The generated tools/td_spec.json is a self-contained snapshot that can be fed to any external
+curve-check or simulation script.
 """
 from __future__ import annotations
 

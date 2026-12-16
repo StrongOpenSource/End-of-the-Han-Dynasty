@@ -1,0 +1,9 @@
+# Godot 4 编辑器缓存（含本机路径、导入缓存，不要提交）
+.godot/
+
+# Python
+__pycache__/
+*.pyc
+
+# 临时文件
+*.tmp

@@ -101,16 +101,14 @@ def mods_state_path() -> Path:
 
 
 def find_godot() -> str | None:
+    """查找 Godot：优先 GODOT_BIN 环境变量，其次 PATH 中的 godot 可执行文件。"""
     env = os.environ.get("GODOT_BIN")
     if env and Path(env).exists():
         return env
-    hub = Path("D:/GodotHub")
-    if hub.exists():
-        candidates = sorted(hub.glob("Godot_v*_stable_win64_console.exe"))
-        if not candidates:
-            candidates = sorted(hub.glob("Godot_v*_win64_console.exe"))
-        if candidates:
-            return str(candidates[-1])
+    for name in ("godot", "godot4", "godot4.8", "Godot_v4.8-stable_win64_console"):
+        found = shutil.which(name)
+        if found:
+            return found
     return None
 
 
@@ -764,7 +762,7 @@ def mod_file_kinds(mod_dir: Path) -> tuple[dict, dict]:
 def run_godot_validation() -> dict:
     godot = find_godot()
     if not godot:
-        return {"ok": False, "error": "未找到 Godot 可执行文件（可设置环境变量 GODOT_BIN）"}
+        return {"ok": False, "error": "未找到 Godot 可执行文件（请设置环境变量 GODOT_BIN 指向 Godot 4.8 可执行文件，或将其加入 PATH）"}
     try:
         proc = subprocess.run(
             [godot, "--headless", "--path", str(ROOT), "--script", VALIDATE_SCRIPT],

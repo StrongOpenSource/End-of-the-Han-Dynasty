@@ -460,16 +460,18 @@ mods/example_mod/
 
 ```bash
 cd han-castle
-GODOT="D:/GodotHub/Godot_v4.8-stable_win64_console.exe"
+GODOT="${GODOT_BIN:-godot}"   # 指向你的 Godot 4.8 可执行文件
+
+# 首次克隆后建议先导入一次资源：
+"$GODOT" --headless --path . --import
 
 "$GODOT" --headless --path . --script res://tests/test_logic.gd    # 内容校验 / 模组叠加 / 事件 / 存档
 "$GODOT" --headless --path . --script res://tests/test_game.gd     # 真实场景 + 示例模组 + 自动试玩
 "$GODOT" --headless --path . --script res://tests/test_ui_input.gd # 合成鼠标/键盘驱动 UI（含模组面板）
 "$GODOT" --path . --script res://tests/capture.gd                  # 重新截图到 tests/screenshots/
 
-# 改动了波次/敌人/缩放数值时，同步曲线检查：
-python tools/gen_wave_spec.py
-python ../.workbuddy-ai/skills/tower-defense/scripts/td_curve_check.py tools/td_spec.json
+# 改动了波次/敌人/缩放数值时，重新生成曲线检查输入：
+python tools/gen_wave_spec.py    # 输出 tools/td_spec.json，可交给外部曲线检查脚本
 
 # 新增中文文本后重新子集化字体（会扫描 scripts/、content/、mods/）：
 python tools/gen_assets.py
@@ -535,7 +537,6 @@ python tools/gen_assets.py
 
 ### 10.4 后台自身验证
 
-- `tests/admin_screenshots/` 保存了后台各页面截图（由无头 Chromium 自动走查时生成）。
-- 走查脚本会依次验证：概览渲染、表单↔JSON 同步、保存/撤销/删除、公告字段切换、事件条件与动作卡片、关卡增删、配置与内容包表单、新建模组 → 编辑 manifest → 新建/覆盖/删除记录 → 删除内容文件 → 启用 → 复制 → 删除、合并预览展开、字段参考、Godot 实测校验，以及全程无 JS 异常（39 项检查全部通过）。测试前备份 `content/`、`mods/` 与 `user://mods.json`，结束后恢复。
+- 已用无头 Chromium 对后台做过全流程走查（39 项检查全部通过）：概览渲染、表单↔JSON 同步、保存/撤销/删除、公告字段切换、事件条件与动作卡片、关卡增删、配置与内容包表单、新建模组 → 编辑 manifest → 新建/覆盖/删除记录 → 删除内容文件 → 启用 → 复制 → 删除、合并预览展开、字段参考、Godot 实测校验，以及全程无 JS 异常。走查前备份 `content/`、`mods/` 与 `user://mods.json`，结束后恢复。
 
 `test_logic.gd` 会打印所有校验错误；若某条内容被丢弃，先看 `RESULT` 上方的 `FAIL:` 行或运行游戏打开「模组管理」查看错误列表。

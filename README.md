@@ -9,11 +9,12 @@
 ## 运行
 
 ```bash
-# 编辑器 / 直接运行（Godot 4.8，位于 D:\GodotHub）
-D:\GodotHub\Godot_v4.8-stable_win64.exe --path C:\Users\Administrator\Documents\awesome-gamedev-agent-skills\han-castle
+# 需要 Godot 4.8（标准版即可，工程只用 GDScript）。
+# 把 godot 换成你的 Godot 4.8 可执行文件路径，或先把 Godot 加入 PATH：
+godot --path .
 
-# 或用控制台版直接启动
-D:\GodotHub\Godot_v4.8-stable_win64_console.exe --path . --resolution 1280x720
+# 例如 Windows 控制台版：
+# "C:\path\to\Godot_v4.8-stable_win64_console.exe" --path . --resolution 1280x720
 ```
 
 ### 管理后台（增删查改内容与模组）
@@ -25,7 +26,7 @@ python tools/admin/server.py
 python tools/admin/server.py --port 9000 --no-open   # 可选参数：--no-open 不自动开浏览器，--verbose 打印访问日志
 ```
 
-打开后左侧导航：**概览 / 校验中心 / 货币·强化·武将·敌人·计策·公告·事件 / 关卡 / 配置·内容包 / 模组管理 / 合并预览 / 字段参考**。改动直接写回磁盘上的 `content/*.json`、`mods/<id>/` 与 `user://mods.json`；关闭命令行窗口即停止。无需安装任何第三方包（Python 3.10+ 标准库），检测到 `D:/GodotHub/Godot_v*_stable_win64_console.exe` 或环境变量 `GODOT_BIN` 时还可一键「Godot 实测校验」。
+打开后左侧导航：**概览 / 校验中心 / 货币·强化·武将·敌人·计策·公告·事件 / 关卡 / 配置·内容包 / 模组管理 / 合并预览 / 字段参考**。改动直接写回磁盘上的 `content/*.json`、`mods/<id>/` 与 `user://mods.json`；关闭命令行窗口即停止。无需安装任何第三方包（Python 3.10+ 标准库），检测到环境变量 `GODOT_BIN` 或 PATH 中的 `godot` 时还可一键「Godot 实测校验」（`GODOT_BIN` 指向 Godot 4.8 可执行文件即可）。
 
 主场景：`res://scenes/Main.tscn`（整个场景树在 `scripts/main.gd` 中搭建，`.tscn` 仅保留入口节点）。基准分辨率 1280×720，`stretch = canvas_items / expand`，GL Compatibility 渲染器。面向手游横屏：`project.godot` 已设 `window/handheld/orientation="landscape"` 与 `input_devices/pointing/emulate_touch_from_mouse=true`（桌面鼠标与触屏都能操作），UI 全部是触控友好的大按钮并随内容数量自适应布局。
 
@@ -103,11 +104,10 @@ main.gd 发出 gameplay trigger ─► EventEngine（trigger + conditions + once
 
 ## 数值与平衡
 
-所有数值都在 `content/` 的 JSON 里（`config.json` 的 `base_stats`、`levels.json` 的 `scaling` / `clear_bonus` / 波次公式、`enemies.json` 的敌人属性、`upgrades.json` 的花费与效果）。`tools/gen_wave_spec.py` 直接读取这些内容生成 `tools/td_spec.json` 供塔防曲线检查脚本使用：
+所有数值都在 `content/` 的 JSON 里（`config.json` 的 `base_stats`、`levels.json` 的 `scaling` / `clear_bonus` / 波次公式、`enemies.json` 的敌人属性、`upgrades.json` 的花费与效果）。`tools/gen_wave_spec.py` 直接读取这些内容生成 `tools/td_spec.json`（与 `StageModule` 同一套波次算法的快照，可交给外部的曲线检查 / 模拟脚本使用；曲线检查脚本不在本仓库内）：
 
 ```bash
 python tools/gen_wave_spec.py
-python ../.workbuddy-ai/skills/tower-defense/scripts/td_curve_check.py tools/td_spec.json
 ```
 
 当前参数与检查结果：
@@ -131,6 +131,7 @@ python ../.workbuddy-ai/skills/tower-defense/scripts/td_curve_check.py tools/td_
 
 ```
 han-castle/
+├── .gitignore               忽略 .godot/ 编辑器缓存与 __pycache__ 等本机文件
 ├── project.godot            工程配置（1280×720、GL Compatibility、默认字体 MSDF、手游横屏与触控模拟）
 ├── scenes/Main.tscn         入口场景（仅根节点 + main.gd）
 ├── content/                 基础内容包（全部数值与文本，JSON）
@@ -187,8 +188,7 @@ han-castle/
 │   ├── test_game.gd         集成测试：真实 Main 场景、手动战斗、HUD 信号、暂停/调速/静音、提前迎战、四计策、事件规则、存读档、城破重开、示例模组全流程、自动试玩
 │   ├── test_ui_input.gd     用合成鼠标点击/键盘事件驱动真实 UI（含模组管理面板启停）
 │   ├── capture.gd           真实渲染截图脚本（写入 tests/screenshots/）
-│   ├── screenshots/         标题、模组管理、战斗、计策、首领波、备战/武将页、暂停、城破、启用模组后的标题与战斗
-│   └── admin_screenshots/   管理后台各页面截图（无头 Chromium 走查生成）
+│   └── screenshots/         标题、模组管理、战斗、计策、首领波、备战/武将页、暂停、城破、启用模组后的标题与战斗
 ├── MODDING.md               模块化与模组开发指南（schema / 动作 / 事件 / 模组 / API）
 ├── README.md
 └── icon.svg                 游戏图标
@@ -198,27 +198,23 @@ han-castle/
 
 ```bash
 cd han-castle
-GODOT="D:/GodotHub/Godot_v4.8-stable_win64_console.exe"
+GODOT="${GODOT_BIN:-godot}"   # 指向你的 Godot 4.8 可执行文件
 
-# 1) 导入 + 脚本编译检查
+# 1) 导入资源（首次克隆后建议执行一次）
 "$GODOT" --headless --path . --import
-"$GODOT" --headless --path . --script ../.workbuddy-ai/skills/godot-gdscript/assets/check_scripts_compile.gd
 
-# 2) 工程结构检查
-python ../.workbuddy-ai/skills/godot-nodes-scenes/scripts/check_godot_project.py . --json
-
-# 3) 数据与集成测试（无头）
+# 2) 数据与集成测试（无头）
 "$GODOT" --headless --path . --script res://tests/test_logic.gd
 "$GODOT" --headless --path . --script res://tests/test_game.gd
 
-# 4) 真实 UI 点击/按键测试（无头或带窗口均可）
+# 3) 真实 UI 点击/按键测试（无头或带窗口均可）
 "$GODOT" --headless --path . --script res://tests/test_ui_input.gd
 "$GODOT" --path . --resolution 1280x720 --script res://tests/test_ui_input.gd
 
-# 5) 截图
+# 4) 截图
 "$GODOT" --path . --resolution 1280x720 --script res://tests/capture.gd
 
-# 6) 内容/模组专项校验（管理后台的「Godot 实测校验」用的就是它）
+# 5) 内容/模组专项校验（管理后台的「Godot 实测校验」用的就是它）
 "$GODOT" --headless --path . --script res://tools/validate_content.gd
 ```
 
