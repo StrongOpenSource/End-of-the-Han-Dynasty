@@ -1,0 +1,32 @@
+{
+  "defaults": {
+    "waves": 30,
+    "endless": true,
+    "prep_first": 3.0,
+    "prep": 4.0,
+    "clear_bonus": {"currency": "gold", "base": 25, "per_wave": 8},
+    "scaling": {"hp": 1.168, "bounty": 1.10, "dmg": 1.075, "wall_dmg": 1.04},
+    "wave_enemy_cap": 36,
+    "boss_every": 10,
+    "boss_wave_count": {"base": 8, "per_wave": 0.5},
+    "normal_wave_count": {"base": 7, "per_wave": 1.1},
+    "pool": [
+      {"type": "huangjin", "unlock": 1, "weight": 4.0},
+      {"type": "liukou", "unlock": 2, "weight": 2.0},
+      {"type": "lishi", "unlock": 3, "weight": 1.6},
+      {"type": "tieqi", "unlock": 5, "weight": 1.8},
+      {"type": "dunbing", "unlock": 6, "weight": 1.6},
+      {"type": "daoshi", "unlock": 8, "weight": 0.7}
+    ],
+    "bosses": ["zhang_jiao", "hua_xiong", "lv_bu", "dong_zhuo", "tiangong"]
+  },
+  "default_stage": "hulao",
+  "stages": [
+    {
+      "id": "hulao",
+      "name": "虎牢关",
+      "desc": "十八路诸侯讨董，孤城当道，黄巾与西凉铁骑接踵而至。",
+      "order": 1
+    }
+  ]
+}

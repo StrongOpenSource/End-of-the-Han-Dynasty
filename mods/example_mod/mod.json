@@ -1,0 +1,11 @@
+{
+  "id": "example_mod",
+  "name": "军功犒赏（示例模组）",
+  "version": "1.0.0",
+  "author": "官方示例",
+  "description": "演示模组能力：新增军功货币、事件规则、公告与武将太史慈。斩将、补给可得军功，军功可招募太史慈。",
+  "game_version": ">=0.3.0",
+  "priority": 10,
+  "enabled_by_default": false,
+  "dependencies": []
+}

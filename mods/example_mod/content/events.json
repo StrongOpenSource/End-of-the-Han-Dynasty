@@ -1,0 +1,35 @@
+[
+  {
+    "id": "mod_intro",
+    "trigger": "game_start",
+    "once": true,
+    "conditions": [
+      {"type": "payload", "key": "resumed", "eq": false}
+    ],
+    "actions": [
+      {"op": "show_notice", "id": "mod_welcome"}
+    ]
+  },
+  {
+    "id": "mod_boss_merit",
+    "trigger": "boss_killed",
+    "actions": [
+      {"op": "grant_currency", "currency": "merit", "amount": 2},
+      {"op": "show_notice", "id": "mod_merit_gain"}
+    ]
+  },
+  {
+    "id": "mod_supply_drop",
+    "trigger": "interval",
+    "every": 30.0,
+    "cooldown": 30.0,
+    "conditions": [
+      {"type": "wave", "gte": 5},
+      {"type": "chance", "p": 0.5}
+    ],
+    "actions": [
+      {"op": "grant_currency", "currency": "merit", "amount": 1},
+      {"op": "show_notice", "id": "mod_supply"}
+    ]
+  }
+]

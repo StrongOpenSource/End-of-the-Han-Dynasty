@@ -1,0 +1,71 @@
+[
+  {
+    "id": "archer_dmg",
+    "name": "强弓",
+    "glyph": "弓",
+    "short": "弓弩手伤害 +5",
+    "base_cost": {"gold": 45},
+    "growth": 1.16,
+    "accent": "#e0b04a",
+    "unlock": {"wave": 1},
+    "effects": [
+      {"stat": "archer_damage", "add_per_level": 5.0}
+    ]
+  },
+  {
+    "id": "archer_speed",
+    "name": "连弩",
+    "glyph": "弩",
+    "short": "射击间隔 -6%",
+    "base_cost": {"gold": 55},
+    "growth": 1.16,
+    "accent": "#e0b04a",
+    "unlock": {"wave": 1},
+    "effects": [
+      {"stat": "archer_interval", "mul_per_level": 0.94}
+    ]
+  },
+  {
+    "id": "pierce",
+    "name": "破甲",
+    "glyph": "箭",
+    "short": "破甲 +5% · 暴击 +2%",
+    "base_cost": {"gold": 70},
+    "growth": 1.17,
+    "accent": "#d98b5f",
+    "unlock": {"wave": 1},
+    "effects": [
+      {"stat": "archer_pierce", "add_per_level": 0.05, "cap": 0.8},
+      {"stat": "archer_crit_chance", "add_per_level": 0.02, "cap": 0.65}
+    ]
+  },
+  {
+    "id": "wall",
+    "name": "城防",
+    "glyph": "城",
+    "short": "城墙上限 +140 · 即修 140",
+    "base_cost": {"gold": 55},
+    "growth": 1.15,
+    "accent": "#9aa7b8",
+    "unlock": {"wave": 1},
+    "effects": [
+      {"stat": "wall_max_hp", "add_per_level": 140.0}
+    ],
+    "heal_on_buy": {"stat": "wall_max_hp", "ratio": 1.0}
+  },
+  {
+    "id": "hero",
+    "name": "主将",
+    "glyph": "将",
+    "short": "主将生命 +30 · 武力 +8",
+    "base_cost": {"gold": 65},
+    "growth": 1.16,
+    "accent": "#7fbf7a",
+    "unlock": {"wave": 1},
+    "effects": [
+      {"stat": "hero_max_hp", "add_per_level": 30.0},
+      {"stat": "hero_damage", "add_per_level": 8.0}
+    ],
+    "heal_hero_on_buy": 1.0
+  }
+]

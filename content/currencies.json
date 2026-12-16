@@ -1,0 +1,11 @@
+[
+  {
+    "id": "gold",
+    "name": "铜钱",
+    "glyph": "钱",
+    "color": "#f0cf7a",
+    "start": 200,
+    "cap": 0,
+    "primary": true
+  }
+]

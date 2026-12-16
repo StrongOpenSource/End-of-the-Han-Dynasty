@@ -1,0 +1,122 @@
+[
+  {
+    "id": "zhang_fei",
+    "name": "张飞",
+    "title": "燕人怒吼",
+    "glyph": "张",
+    "visual": "zhang_fei",
+    "accent": "#d85c4a",
+    "desc": "每5秒怒吼，震伤并眩晕近身敌军",
+    "recruit_cost": {"gold": 240},
+    "upgrade_base": {"gold": 110},
+    "upgrade_growth": 1.18,
+    "max_level": 0,
+    "unlock": {"wave": 1},
+    "ability": {
+      "cooldown": 5.0,
+      "requires_hit": true,
+      "actions": [
+        {"op": "damage_area", "center": "hero_front", "radius": 168, "damage": {"base": 70, "per_level": 18}, "pierce": 0.25, "source": "ability"},
+        {"op": "stun_area", "center": "hero_front", "radius": 168, "stun": {"base": 0.5, "per_level": 0.05}, "if": "hit"},
+        {"op": "fx_ring", "pos": "hero_front", "r0": 26, "r1": 168, "color": {"color": "accent", "alpha": 0.85}, "life": 0.42, "width": 7, "if": "hit"},
+        {"op": "fx_ring", "pos": "hero_front", "r0": 14, "r1": 100.8, "color": {"color": "#ffd9b3", "alpha": 0.6}, "life": 0.3, "width": 4, "if": "hit"},
+        {"op": "fx_text", "pos": "hero_front", "offset": [0, -90], "text": "燕人怒吼!", "color": {"color": "accent", "lighten": 0.25}, "size": 22, "life": 0.9, "rise": -34, "gravity": 10, "serif": true, "if": "hit"},
+        {"op": "sound", "name": "shout", "volume_db": -9, "pitch": 1.05, "if": "hit"},
+        {"op": "trauma", "amount": 0.22, "if": "hit"}
+      ]
+    }
+  },
+  {
+    "id": "zhao_yun",
+    "name": "赵云",
+    "title": "龙胆",
+    "glyph": "赵",
+    "visual": "zhao_yun",
+    "accent": "#dfe6f0",
+    "desc": "连续突刺，专挑最前的敌军",
+    "recruit_cost": {"gold": 420},
+    "upgrade_base": {"gold": 140},
+    "upgrade_growth": 1.19,
+    "max_level": 0,
+    "unlock": {"wave": 1},
+    "ability": {
+      "cooldown": 0.55,
+      "requires_hit": true,
+      "actions": [
+        {"op": "damage_front", "damage": {"base": 32, "per_level": 7}, "pierce": 0.5, "source": "ability"},
+        {"op": "fx_streak", "from": "wall_hero", "from_offset": [10, -18], "to": "first_target", "to_offset": [0, -34], "color": {"color": "#dbeef7", "alpha": 0.92}, "width": 4.5, "life": 0.15, "if": "hit"},
+        {"op": "sound", "name": "spear", "volume_db": -11, "pitch": [1.05, 1.2], "if": "hit"}
+      ]
+    }
+  },
+  {
+    "id": "huang_zhong",
+    "name": "黄忠",
+    "title": "百步穿杨",
+    "glyph": "黄",
+    "visual": "huang_zhong",
+    "accent": "#e0b04a",
+    "desc": "贯甲劲箭，贯穿一列敌军",
+    "recruit_cost": {"gold": 680},
+    "upgrade_base": {"gold": 200},
+    "upgrade_growth": 1.20,
+    "max_level": 0,
+    "unlock": {"wave": 1},
+    "ability": {
+      "cooldown": 2.4,
+      "requires_hit": true,
+      "actions": [
+        {"op": "damage_chain", "band": 70, "max_targets": 4, "x_tolerance": 24, "damage": {"base": 120, "per_level": 24}, "pierce": 0.3, "source": "ability"},
+        {"op": "fx_streak", "from": "wall_hero", "from_offset": [10, -14], "to": "last_target", "to_offset": [0, -34], "color": {"color": "#ffdb7a", "alpha": 0.95}, "width": 6, "life": 0.22, "if": "hit"},
+        {"op": "sound", "name": "snipe", "volume_db": -9, "pitch": [0.95, 1.05], "if": "hit"},
+        {"op": "trauma", "amount": 0.1, "if": "hit"}
+      ]
+    }
+  },
+  {
+    "id": "zhuge_liang",
+    "name": "诸葛亮",
+    "title": "火计",
+    "glyph": "亮",
+    "visual": "zhuge_liang",
+    "accent": "#6fa8c9",
+    "desc": "火符焚击最密集的敌群并点燃",
+    "recruit_cost": {"gold": 950},
+    "upgrade_base": {"gold": 260},
+    "upgrade_growth": 1.20,
+    "max_level": 0,
+    "unlock": {"wave": 1},
+    "ability": {
+      "cooldown": 3.6,
+      "requires_hit": true,
+      "actions": [
+        {"op": "talisman", "target": "densest", "radius": 96, "damage": {"base": 140, "per_level": 30}, "pierce": 0.2, "burn_dps": {"base": 16, "per_level": 4}, "burn_time": 3.0, "source": "skill", "sound": "fire", "volume_db": -13, "pitch": [0.95, 1.1]}
+      ]
+    }
+  },
+  {
+    "id": "hua_tuo",
+    "name": "华佗",
+    "title": "青囊",
+    "glyph": "华",
+    "visual": "hua_tuo",
+    "accent": "#7fbf7a",
+    "desc": "定时修缮城墙，回复城防",
+    "recruit_cost": {"gold": 700},
+    "upgrade_base": {"gold": 180},
+    "upgrade_growth": 1.19,
+    "max_level": 0,
+    "unlock": {"wave": 1},
+    "ability": {
+      "cooldown": 4.5,
+      "requires_hit": false,
+      "actions": [
+        {"op": "heal_wall", "flat": {"base": 28, "per_level": 8}, "ratio": 0.01},
+        {"op": "heal_hero", "percent": 0.08},
+        {"op": "fx_ring", "pos": "wall", "r0": 30, "r1": 130, "color": {"color": "#8ce69a", "alpha": 0.65}, "life": 0.5, "width": 5},
+        {"op": "fx_text", "pos": {"x": 270, "y": 250}, "text": "+{healed_wall:%.0f}", "color": "#9ae08a", "size": 18, "life": 0.9, "rise": -38, "if": "healed"},
+        {"op": "sound", "name": "heal", "volume_db": -10, "pitch": 1.05}
+      ]
+    }
+  }
+]

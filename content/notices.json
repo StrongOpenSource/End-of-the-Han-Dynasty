@@ -1,0 +1,82 @@
+[
+  {
+    "id": "title_welcome",
+    "placement": "title",
+    "priority": 10,
+    "title": "军情急报",
+    "body": "黄巾四起，董卓乱政。将军受命守此孤城，护一方百姓。",
+    "color": "#f0cf7a"
+  },
+  {
+    "id": "title_defense",
+    "placement": "title",
+    "priority": 8,
+    "title": "守城要诀",
+    "body": "弓弩只及近处：主将挡在阵前，城墙才得安稳；城墙破损时优先点「城防」。",
+    "color": "#e0b04a"
+  },
+  {
+    "id": "title_skills",
+    "placement": "title",
+    "priority": 6,
+    "title": "计策要诀",
+    "body": "Q 火攻 · W 落石 · E 箭雨 · R 战鼓，计策随波次解锁，留与首领最妙。",
+    "color": "#d98b5f"
+  },
+  {
+    "id": "opening",
+    "placement": "play",
+    "style": "toast",
+    "text": "黄巾流寇来犯 · 守住孤城",
+    "color": "#f0cf7a",
+    "duration": 2.2
+  },
+  {
+    "id": "wall_crisis",
+    "placement": "play",
+    "style": "toast",
+    "text": "城墙告急！速修城防或遣华佗修缮",
+    "color": "#ff8a6a",
+    "duration": 2.4
+  },
+  {
+    "id": "boss_warning",
+    "placement": "play",
+    "style": "toast",
+    "text": "首领将至，留好计策！",
+    "color": "#f08a6a",
+    "duration": 2.2
+  },
+  {
+    "id": "hero_tip",
+    "placement": "play",
+    "style": "toast",
+    "text": "武将登城后会自动施展绝技",
+    "color": "#f2e6cf",
+    "duration": 2.0
+  },
+  {
+    "id": "skill_arrow_rain_unlocked",
+    "placement": "play",
+    "style": "toast",
+    "text": "计策「箭雨」已解锁（E / 3）",
+    "color": "#e0c068",
+    "duration": 2.2
+  },
+  {
+    "id": "skill_drum_unlocked",
+    "placement": "play",
+    "style": "toast",
+    "text": "计策「战鼓」已解锁（R / 4）",
+    "color": "#f08a6a",
+    "duration": 2.2
+  },
+  {
+    "id": "campaign_cleared",
+    "placement": "play",
+    "style": "toast",
+    "text": "战役告捷 · 三十波已守，无尽征途开启",
+    "color": "#f0cf7a",
+    "duration": 3.0
+  }
+]

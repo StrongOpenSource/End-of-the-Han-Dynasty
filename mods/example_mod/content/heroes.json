@@ -1,0 +1,26 @@
+[
+  {
+    "id": "taishi_ci",
+    "name": "太史慈",
+    "title": "双箭连珠",
+    "glyph": "太",
+    "visual": "taishi_ci",
+    "accent": "#c98a5a",
+    "desc": "连珠双箭，贯穿前列敌军",
+    "recruit_cost": {"gold": 520, "merit": 3},
+    "upgrade_base": {"gold": 150},
+    "upgrade_growth": 1.19,
+    "max_level": 0,
+    "unlock": {"wave": 1},
+    "ability": {
+      "cooldown": 2.8,
+      "requires_hit": true,
+      "actions": [
+        {"op": "damage_chain", "band": 60, "max_targets": 3, "x_tolerance": 24, "damage": {"base": 46, "per_level": 11}, "pierce": 0.4, "source": "ability"},
+        {"op": "fx_streak", "from": "wall_hero", "from_offset": [10, -14], "to": "last_target", "to_offset": [0, -34], "color": {"color": "#f0c08a", "alpha": 0.95}, "width": 5, "life": 0.2, "if": "hit"},
+        {"op": "sound", "name": "snipe", "volume_db": -10, "pitch": [0.9, 1.0], "if": "hit"},
+        {"op": "trauma", "amount": 0.08, "if": "hit"}
+      ]
+    }
+  }
+]

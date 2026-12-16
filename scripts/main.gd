@@ -1,0 +1,1280 @@
+extends Node2D
+## 汉末守城录 — main controller: run state, wave pacing, combat simulation and saves.
+##
+## Content (heroes, stratagems, enemies, upgrades, currencies, stages, notices, events) lives in
+## res://content/*.json and enabled mods, loaded by ContentDB. Gameplay rules are split into
+## service modules (scripts/modules/*) and two generic interpreters:
+##   ActionRunner — executes declarative {"op": ...} lists from hero abilities / skills / events
+##   EventEngine  — fires {"trigger", "conditions", "actions"} rules on gameplay triggers
+## Rendering is split into BackgroundView / CastleView / Enemy / HeroUnit / Projectile / EffectsLayer;
+## UI lives in GameHUD.
+
+const SAVE_PATH := "user://save.json"
+const SUBSTEP := 1.0 / 30.0
+
+# --- Content + services (rebuilt when mods are toggled) ---
+var db: ContentDB = null
+var currencies: CurrencyModule = null
+var upgrades: UpgradeModule = null
+var heroes: HeroModule = null
+var skills: SkillModule = null
+var enemies_mod: EnemyModule = null
+var stages: StageModule = null
+var notices: NoticeModule = null
+var events: EventEngine = null
+var runner: ActionRunner = null
+
+var state: RunState = null
+var game_state: String = "title"  # title / playing / paused / game_over
+var best_wave: int = 0
+var speed_scale: float = 1.0
+
+# --- Wave runtime ---
+var wave_phase: String = "prep"  # prep / spawning / fighting
+var prep_timer: float = 0.0
+var wave_time: float = 0.0
+var spawn_queue: Array[Dictionary] = []
+var spawn_index: int = 0
+var enemies: Array[Enemy] = []
+var projectiles: Array[Projectile] = []
+var active_boss: Enemy = null
+
+# --- Combat runtime ---
+var hero_alive: bool = true
+var hero_hp: float = 300.0
+var hero_attack_timer: float = 0.0
+var hero_down_timer: float = 0.0
+var archer_timers: Array[float] = []
+var hero_timers: Dictionary = {}
+var skill_cooldowns: Dictionary = {}
+var arrow_rain_timer: float = 0.0
+var arrow_rain_extra_timer: float = 0.0
+var arrow_rain_rate: float = 2.2
+var arrow_rain_extra_interval: float = 0.14
+var drum_timer: float = 0.0
+var drum_damage_mult: float = 1.5
+var drum_speed_mult: float = 1.4
+var fire_zones: Array[Dictionary] = []
+
+# --- Visual nodes ---
+var bg: BackgroundView
+var world: Node2D
+var castle: CastleView
+var units_root: Node2D
+var proj_root: Node2D
+var fx: EffectsLayer
+var hero_unit: HeroUnit
+var hud: GameHUD
+var audio: AudioManager
+
+# --- Internals ---
+var _rng := RandomNumberGenerator.new()
+var _skill_keymap: Dictionary = {}
+var _shake_trauma: float = 0.0
+var _shake_t: float = 0.0
+var _shake_last_usec: int = 0
+var _debug_auto_buy: bool = false
+var _debug_auto_skills: bool = false
+var _debug_ai_timer: float = 0.0
+
+
+func _ready() -> void:
+	_rng.randomize()
+	db = ContentDB.shared()
+	_init_modules()
+	_build_scene()
+	audio = AudioManager.new()
+	audio.name = "Audio"
+	add_child(audio)
+	hud = GameHUD.new()
+	hud.name = "HUD"
+	hud.game = self
+	hud.db = db
+	add_child(hud)
+	_connect_hud()
+	get_tree().set_auto_accept_quit(false)
+	var meta: Dictionary = _load_meta()
+	best_wave = int(meta["best_wave"])
+	hud.set_speed_label(speed_scale)
+	hud.set_mute_label(false)
+	hud.show_title(bool(meta["has_save"]), best_wave)
+
+
+func _init_modules() -> void:
+	currencies = CurrencyModule.new(db)
+	upgrades = UpgradeModule.new(db, currencies)
+	heroes = HeroModule.new(db, currencies)
+	skills = SkillModule.new(db, currencies)
+	enemies_mod = EnemyModule.new(db)
+	stages = StageModule.new(db, enemies_mod)
+	notices = NoticeModule.new(db)
+	events = EventEngine.new(db, _on_event_actions)
+	runner = ActionRunner.new(self, db)
+	_rebuild_keymap()
+
+
+func _rebuild_keymap() -> void:
+	_skill_keymap.clear()
+	for id in skills.order():
+		for key_name in skills.keys_of(id):
+			var kc: int = _keycode_of(key_name)
+			if kc != KEY_NONE and not _skill_keymap.has(kc):
+				_skill_keymap[kc] = id
+
+
+func _keycode_of(key_name: String) -> int:
+	var s: String = key_name.strip_edges()
+	if s == "":
+		return KEY_NONE
+	var kc: int = OS.find_keycode_from_string(s)
+	if kc != KEY_NONE:
+		return kc
+	var up: String = s.to_upper()
+	if up.length() == 1:
+		var c: int = up.unicode_at(0)
+		if (c >= 48 and c <= 57) or (c >= 65 and c <= 90):
+			return c
+	return KEY_NONE
+
+
+## Re-reads content + mods (called by the HUD after toggling a mod).
+func reload_content() -> void:
+	db.reload()
+	_init_modules()
+	if state != null:
+		events.bind(state)
+		for id in skills.order():
+			if not skill_cooldowns.has(id):
+				skill_cooldowns[id] = 0.0
+		for id in heroes.order():
+			if not hero_timers.has(id):
+				hero_timers[id] = 0.0
+			castle.set_wall_hero(id, state.hero_level_of(id))
+	if hud != null:
+		hud.on_content_reloaded()
+
+
+func _build_scene() -> void:
+	bg = BackgroundView.new()
+	bg.name = "Background"
+	bg.z_index = 0
+	add_child(bg)
+
+	world = Node2D.new()
+	world.name = "World"
+	world.z_index = 1
+	add_child(world)
+
+	castle = CastleView.new()
+	castle.name = "Castle"
+	castle.z_index = 0
+	world.add_child(castle)
+
+	units_root = Node2D.new()
+	units_root.name = "Units"
+	units_root.z_index = 2
+	units_root.y_sort_enabled = true
+	world.add_child(units_root)
+
+	hero_unit = HeroUnit.new()
+	hero_unit.name = "MainHero"
+	hero_unit.position = Vector2(db.hero_x, db.ground_y)
+	hero_unit.visible = false
+	units_root.add_child(hero_unit)
+
+	proj_root = Node2D.new()
+	proj_root.name = "Projectiles"
+	proj_root.z_index = 5
+	world.add_child(proj_root)
+
+	fx = EffectsLayer.new()
+	fx.name = "Effects"
+	fx.z_index = 8
+	world.add_child(fx)
+
+
+func _connect_hud() -> void:
+	hud.new_game_requested.connect(start_new_game)
+	hud.continue_requested.connect(continue_game)
+	hud.quit_requested.connect(quit_game)
+	hud.resume_requested.connect(resume_game)
+	hud.restart_requested.connect(start_new_game)
+	hud.return_to_title_requested.connect(return_to_title)
+	hud.pause_requested.connect(pause_game)
+	hud.speed_cycle_requested.connect(cycle_speed)
+	hud.mute_toggle_requested.connect(toggle_mute)
+	hud.next_wave_requested.connect(early_call_wave)
+	hud.upgrade_pressed.connect(_on_upgrade_pressed)
+	hud.hero_pressed.connect(_on_hero_pressed)
+	hud.skill_pressed.connect(use_skill)
+	hud.mods_reload_requested.connect(reload_content)
+
+
+# =====================================================================
+# Event plumbing
+# =====================================================================
+
+func _on_event_actions(actions: Variant, ctx: Dictionary) -> void:
+	runner.run(actions, ctx)
+
+
+func emit_event(trigger: String, payload: Dictionary = {}) -> int:
+	if events == null:
+		return 0
+	return events.emit(trigger, payload)
+
+
+func notify_currency_changed(cid: String, delta: int, reason: String) -> void:
+	if delta == 0 or state == null:
+		return
+	emit_event("currency_changed", {
+		"id": cid, "currency": cid, "delta": delta, "amount": delta,
+		"reason": reason, "balance": state.balance(cid),
+	})
+
+
+func refresh_ui() -> void:
+	if hud != null:
+		hud.refresh_all()
+
+
+# =====================================================================
+# Save / meta
+# =====================================================================
+
+func _load_meta() -> Dictionary:
+	var data: Dictionary = SaveManager.load_save(SAVE_PATH)
+	if data.is_empty():
+		return {"best_wave": 0, "has_save": false, "run": null}
+	return {
+		"best_wave": int(data.get("best_wave", 0)),
+		"has_save": data.get("run") != null,
+		"run": data.get("run"),
+	}
+
+
+func save_current() -> void:
+	if state == null:
+		return
+	best_wave = maxi(best_wave, state.wave - 1)
+	var err: Error = SaveManager.save_atomic(SAVE_PATH, SaveManager.make_data(state, best_wave))
+	if err != OK and hud != null:
+		hud.toast("存档写入失败（错误 %d）" % err, Color("#ff8a6a"))
+
+
+func _save_meta_only() -> void:
+	SaveManager.save_atomic(SAVE_PATH, {"version": SaveManager.SAVE_VERSION, "best_wave": best_wave, "run": null})
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if game_state == "playing" or game_state == "paused":
+			save_current()
+		get_tree().quit()
+
+
+# =====================================================================
+# State transitions
+# =====================================================================
+
+func start_new_game() -> void:
+	_clear_battlefield()
+	state = RunState.new(db)
+	best_wave = maxi(best_wave, 0)
+	_reset_runtime_for_run()
+	game_state = "playing"
+	wave_phase = "prep"
+	var first_prep: float = stages.prep_first(state.stage_id)
+	prep_timer = first_prep
+	hud.bind_state(state)
+	hud.show_playing()
+	var sub: String = String(stages.def(state.stage_id).get("subtitle", stages.display_name(state.stage_id)))
+	fx.add_banner("第 1 波", "%s · 备战 %.0f 秒" % [sub, first_prep], Palette.GOLD, 2.0)
+	audio.play("horn", -8.0, 0.95)
+	save_current()
+	emit_event("game_start", {"resumed": false, "stage": state.stage_id})
+
+
+func continue_game() -> void:
+	var meta: Dictionary = _load_meta()
+	var run_data: Variant = meta.get("run")
+	if not (run_data is Dictionary):
+		start_new_game()
+		return
+	_clear_battlefield()
+	state = RunState.from_dict(run_data as Dictionary, db)
+	_reset_runtime_for_run()
+	game_state = "playing"
+	wave_phase = "prep"
+	prep_timer = stages.prep_time(state.stage_id)
+	hud.bind_state(state)
+	hud.show_playing()
+	fx.add_banner("第 %d 波" % state.wave, "重整旗鼓 · 继续守城", Palette.GOLD, 1.8)
+	audio.play("horn", -8.0, 0.95)
+	emit_event("game_start", {"resumed": true, "stage": state.stage_id})
+
+
+func return_to_title() -> void:
+	if state != null and (game_state == "playing" or game_state == "paused"):
+		save_current()
+	_clear_battlefield()
+	game_state = "title"
+	state = null
+	speed_scale = 1.0
+	wave_phase = "prep"
+	prep_timer = 0.0
+	hero_unit.visible = false
+	castle.set_hp_ratio(1.0)
+	var meta: Dictionary = _load_meta()
+	best_wave = int(meta["best_wave"])
+	hud.set_speed_label(speed_scale)
+	hud.show_title(bool(meta["has_save"]), best_wave)
+
+
+func quit_game() -> void:
+	if state != null and (game_state == "playing" or game_state == "paused"):
+		save_current()
+	get_tree().quit()
+
+
+func pause_game() -> void:
+	if game_state != "playing":
+		return
+	game_state = "paused"
+	hud.show_pause()
+	audio.play("click", -8.0)
+
+
+func resume_game() -> void:
+	if game_state != "paused":
+		return
+	game_state = "playing"
+	hud.hide_pause()
+	audio.play("click", -8.0)
+
+
+func cycle_speed() -> void:
+	if int(round(speed_scale)) == 1:
+		speed_scale = 2.0
+	elif int(round(speed_scale)) == 2:
+		speed_scale = 3.0
+	else:
+		speed_scale = 1.0
+	hud.set_speed_label(speed_scale)
+	audio.play("click", -10.0)
+
+
+func toggle_mute() -> void:
+	audio.set_muted(not audio.muted)
+	hud.set_mute_label(audio.muted)
+	if not audio.muted:
+		audio.play("click", -8.0)
+
+
+func _clear_battlefield() -> void:
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	enemies.clear()
+	for p in projectiles:
+		if is_instance_valid(p):
+			p.queue_free()
+	projectiles.clear()
+	# Sweep dying enemies / stray projectiles that already left the live arrays
+	# (death tweens would otherwise keep them visible after a restart or return to title).
+	for child in units_root.get_children():
+		if child is Enemy:
+			child.queue_free()
+	for child in proj_root.get_children():
+		if child is Projectile:
+			child.queue_free()
+	fire_zones.clear()
+	active_boss = null
+	spawn_queue.clear()
+	spawn_index = 0
+	wave_time = 0.0
+	hero_unit.visible = false
+	hero_unit.drum_aura = false
+	hero_unit.set_down(false)
+	for id in heroes.order():
+		castle.set_wall_hero(id, 0)
+	if fx != null:
+		fx.clear_all()
+
+
+func _reset_runtime_for_run() -> void:
+	hero_alive = true
+	hero_hp = state.hero_max_hp()
+	hero_attack_timer = 0.0
+	hero_down_timer = 0.0
+	hero_unit.visible = true
+	hero_unit.position = Vector2(db.hero_x, db.ground_y)
+	hero_unit.set_down(false)
+	hero_unit.set_hp(hero_hp, state.hero_max_hp())
+	hero_unit.drum_aura = false
+	hero_unit.tick_visual(0.0)
+	archer_timers.clear()
+	var interval: float = state.archer_interval()
+	var archer_n: int = maxi(1, db.archer_count)
+	for i in archer_n:
+		archer_timers.append(interval * float(i) / float(archer_n))
+	hero_timers.clear()
+	for id in heroes.order():
+		hero_timers[id] = 0.0
+		castle.set_wall_hero(id, state.hero_level_of(id))
+	skill_cooldowns.clear()
+	for id in skills.order():
+		skill_cooldowns[id] = 0.0
+	arrow_rain_timer = 0.0
+	arrow_rain_extra_timer = 0.0
+	drum_timer = 0.0
+	castle.set_drum(false)
+	castle.set_hp_ratio(state.castle_hp / maxf(state.wall_max_hp(), 0.001))
+	if events != null:
+		events.bind(state)
+
+
+# =====================================================================
+# Input
+# =====================================================================
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var key_event: InputEventKey = event as InputEventKey
+	if not key_event.pressed or key_event.echo:
+		return
+	var key: int = key_event.keycode
+	if key == KEY_ESCAPE:
+		if game_state == "playing":
+			pause_game()
+		elif game_state == "paused":
+			resume_game()
+		get_viewport().set_input_as_handled()
+		return
+	if game_state != "playing":
+		return
+	match key:
+		KEY_SPACE:
+			pause_game()
+			get_viewport().set_input_as_handled()
+			return
+		KEY_F:
+			cycle_speed()
+			get_viewport().set_input_as_handled()
+			return
+	if _skill_keymap.has(key):
+		use_skill(String(_skill_keymap[key]))
+		get_viewport().set_input_as_handled()
+
+
+# =====================================================================
+# Purchases
+# =====================================================================
+
+func _on_upgrade_pressed(id: String) -> void:
+	if game_state != "playing" or state == null:
+		return
+	if not upgrades.has(id):
+		return
+	var res: Dictionary = upgrades.buy(state, id)
+	if bool(res["ok"]):
+		audio.play("buy", -6.0)
+		if float(res["wall_healed"]) > 0.0:
+			castle.set_hp_ratio(state.castle_hp / maxf(state.wall_max_hp(), 0.001))
+			fx.add_text(Vector2(db.wall_x - 40.0, 250.0), "城墙加固 +%d" % int(round(float(res["wall_healed"]))), Color("#9ad0ff"), 18, 0.9, -36.0)
+			fx.add_ring(Vector2(db.wall_x - 60.0, 320.0), 30.0, 150.0, Color(0.6, 0.8, 1.0, 0.5), 0.4, 4.0)
+		var heal_hero_ratio: float = float(upgrades.def(id).get("heal_hero_on_buy", 0.0))
+		if heal_hero_ratio > 0.0 and float(res["hero_max_gained"]) > 0.0 and hero_alive:
+			heal_hero(float(res["hero_max_gained"]) * heal_hero_ratio)
+			fx.add_ring(hero_unit.position + Vector2(0.0, -40.0), 20.0, 80.0, Color(0.95, 0.8, 0.45, 0.7), 0.35, 4.0)
+		refresh_ui()
+		emit_event("upgrade_bought", {"id": id, "level": int(res["level"]), "wave": state.wave})
+	else:
+		audio.play("error", -10.0)
+		if not upgrades.is_unlocked(state, id):
+			hud.toast(upgrades.unlock_text(id), Color("#ff9a7a"))
+		else:
+			hud.toast(currencies.shortage_message(upgrades.cost(state, id)), Color("#ff9a7a"))
+
+
+func _on_hero_pressed(id: String) -> void:
+	if game_state != "playing" or state == null:
+		return
+	if not heroes.has(id):
+		return
+	var was_level: int = state.hero_level_of(id)
+	var res: Dictionary = heroes.buy(state, id)
+	if bool(res["ok"]):
+		var d: Dictionary = heroes.def(id)
+		var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
+		castle.set_wall_hero(id, state.hero_level_of(id))
+		if was_level == 0:
+			hero_timers[id] = 0.8
+			audio.play("recruit", -5.0)
+			fx.add_banner("%s 登城助战" % String(d.get("name", id)), "%s · %s" % [String(d.get("title", "")), String(d.get("desc", ""))], accent.lightened(0.2), 1.6)
+			var pos: Vector2 = castle.wall_hero_pos(id)
+			fx.add_ring(pos, 20.0, 120.0, accent, 0.5, 5.0)
+			fx.add_burst(pos, accent, 14, 170.0, 0.6, 3.6, -20.0, "spark")
+		else:
+			audio.play("buy", -6.0)
+			fx.add_text(castle.wall_hero_pos(id) + Vector2(0.0, -30.0), "Lv.%d" % state.hero_level_of(id), accent.lightened(0.3), 18, 0.9, -36.0)
+		refresh_ui()
+		emit_event("hero_bought", {"id": id, "recruited": bool(res["recruited"]), "level": int(res["level"]), "wave": state.wave})
+	else:
+		audio.play("error", -10.0)
+		if not heroes.is_unlocked(state, id):
+			hud.toast(heroes.unlock_text(id), Color("#ff9a7a"))
+		else:
+			hud.toast(currencies.shortage_message(heroes.cost(state, id)), Color("#ff9a7a"))
+
+
+func heal_hero(amount: float) -> void:
+	if state == null or not hero_alive or amount <= 0.0:
+		return
+	hero_hp = minf(state.hero_max_hp(), hero_hp + amount)
+	hero_unit.set_hp(hero_hp, state.hero_max_hp())
+
+
+# =====================================================================
+# Wave flow
+# =====================================================================
+
+func early_call_bonus() -> int:
+	return db.early_call_base + int(ceil(maxf(prep_timer, 0.0) * float(db.early_call_per_second)))
+
+
+func early_call_wave() -> void:
+	if game_state != "playing" or wave_phase != "prep":
+		return
+	var bonus: int = early_call_bonus()
+	var pid: String = currencies.primary_id()
+	var added: int = currencies.grant(state, pid, bonus, "early_call")
+	notify_currency_changed(pid, added, "early_call")
+	hud.toast("提前迎战 · 赏金 +%d" % added, Palette.GOLD)
+	audio.play("coin", -8.0)
+	prep_timer = 0.0
+	_start_wave(state.wave)
+	refresh_ui()
+	emit_event("early_call", {"bonus": added, "wave": state.wave})
+
+
+func _start_wave(wave: int) -> void:
+	wave_phase = "spawning"
+	wave_time = 0.0
+	spawn_queue = stages.spawn_schedule(state.stage_id, wave)
+	spawn_index = 0
+	var is_boss_wave: bool = stages.wave_is_boss(state.stage_id, wave)
+	if is_boss_wave:
+		var boss_id: String = stages.boss_for_wave(state.stage_id, wave)
+		var bd: Dictionary = enemies_mod.def(boss_id)
+		fx.add_banner("第 %d 波 · 首领来袭" % wave, "%s · %s" % [String(bd.get("name", boss_id)), String(bd.get("title", ""))], Color("#f0705a"), 2.4)
+		audio.play("boss", -4.0)
+		add_trauma(0.45)
+	else:
+		fx.add_banner("第 %d 波" % wave, stages.wave_preview_text(state.stage_id, wave), Palette.GOLD, 1.8)
+		audio.play("horn", -9.0, 1.0)
+	refresh_ui()
+	emit_event("wave_start", {"wave": wave, "is_boss": is_boss_wave})
+
+
+func _spawn_enemy(type_id: String) -> void:
+	if state == null or not enemies_mod.has(type_id):
+		return
+	var stats: Dictionary = stages.enemy_scaled_stats(state.stage_id, type_id, state.wave)
+	var is_boss: bool = bool(stats["is_boss"])
+	var lane: float = 0.0 if is_boss else _rng.randf_range(-22.0, 22.0)
+	var enemy := Enemy.new()
+	enemy.setup(stats, lane)
+	enemy.position = Vector2(db.spawn_x + _rng.randf_range(0.0, 26.0), db.ground_y + lane)
+	if is_boss:
+		enemy.stop_x = 30.0
+		active_boss = enemy
+		add_trauma(0.4)
+	else:
+		enemy.stop_x = _rng.randf_range(0.0, 34.0)
+	units_root.add_child(enemy)
+	enemies.append(enemy)
+
+
+func _on_wave_cleared() -> void:
+	var cleared: int = state.wave
+	var bonus: int = stages.wave_clear_bonus(state.stage_id, cleared)
+	var cid: String = stages.clear_bonus_currency(state.stage_id)
+	var added: int = currencies.grant(state, cid, bonus, "wave_clear")
+	notify_currency_changed(cid, added, "wave_clear")
+	best_wave = maxi(best_wave, cleared)
+	state.wave = cleared + 1
+	wave_phase = "prep"
+	prep_timer = stages.prep_time(state.stage_id)
+	spawn_queue.clear()
+	spawn_index = 0
+	var campaign_cleared: bool = cleared >= stages.waves_total(state.stage_id)
+	var next_is_boss: bool = stages.wave_is_boss(state.stage_id, state.wave)
+	var sub: String = "斩敌赏金 +%d · 下一波即将来袭" % bonus
+	if campaign_cleared:
+		sub = "斩敌赏金 +%d · 战役告捷！" % bonus
+	elif next_is_boss:
+		sub = "斩敌赏金 +%d · 下一波首领将至！" % bonus
+	fx.add_banner("第 %d 波 已击退" % cleared, sub, Palette.GOLD, 1.9)
+	audio.play("coin", -8.0, 0.9)
+	refresh_ui()
+	emit_event("wave_cleared", {"wave": cleared, "bonus": added, "campaign_cleared": campaign_cleared})
+	save_current()
+
+
+func _game_over() -> void:
+	if game_state == "game_over":
+		return
+	best_wave = maxi(best_wave, state.wave)
+	game_state = "game_over"
+	_save_meta_only()
+	audio.play("gameover", -3.0)
+	add_trauma(0.9)
+	hud.show_game_over(state.wave, state.kills, best_wave)
+	emit_event("game_over", {"wave": state.wave, "kills": state.kills})
+
+
+# =====================================================================
+# Main loop
+# =====================================================================
+
+func _process(delta: float) -> void:
+	_update_shake()
+	if game_state != "playing":
+		return
+	var scaled: float = delta * speed_scale
+	var remaining: float = minf(scaled, 0.25)
+	while remaining > 0.0 and game_state == "playing":
+		var step: float = minf(remaining, SUBSTEP)
+		_step(step)
+		remaining -= step
+	if game_state == "playing":
+		fx.update_fx(scaled)
+
+
+func _update_shake() -> void:
+	if _shake_trauma <= 0.0:
+		if world.position != Vector2.ZERO:
+			world.position = Vector2.ZERO
+		return
+	var now: int = Time.get_ticks_usec()
+	if _shake_last_usec == 0:
+		_shake_last_usec = now
+	var real_dt: float = float(now - _shake_last_usec) / 1000000.0
+	_shake_last_usec = now
+	_shake_trauma = maxf(_shake_trauma - 1.6 * real_dt, 0.0)
+	var shake: float = _shake_trauma * _shake_trauma
+	_shake_t += real_dt * 30.0
+	world.position = Vector2(sin(_shake_t * 1.7), sin(_shake_t * 2.3)) * Vector2(10.0, 6.0) * shake
+	if _shake_trauma <= 0.0:
+		world.position = Vector2.ZERO
+		_shake_last_usec = 0
+
+
+func add_trauma(amount: float) -> void:
+	if _shake_trauma <= 0.0:
+		_shake_last_usec = Time.get_ticks_usec()
+	_shake_trauma = minf(_shake_trauma + maxf(amount, 0.0), 1.0)
+
+
+func _step(dt: float) -> void:
+	if game_state != "playing" or state == null:
+		return
+	state.run_time += dt
+	if events != null:
+		events.tick(dt)
+
+	# --- Timers / buffs ---
+	for id in skills.order():
+		if float(skill_cooldowns.get(id, 0.0)) > 0.0:
+			skill_cooldowns[id] = maxf(0.0, float(skill_cooldowns[id]) - dt)
+	if arrow_rain_timer > 0.0:
+		arrow_rain_timer = maxf(0.0, arrow_rain_timer - dt)
+	if drum_timer > 0.0:
+		drum_timer = maxf(0.0, drum_timer - dt)
+		if drum_timer <= 0.0:
+			castle.set_drum(false)
+			hero_unit.drum_aura = false
+
+	# --- Wave phase ---
+	if wave_phase == "prep":
+		prep_timer -= dt
+		if prep_timer <= 0.0:
+			_start_wave(state.wave)
+	elif wave_phase == "spawning" or wave_phase == "fighting":
+		wave_time += dt
+		while spawn_index < spawn_queue.size() and wave_time >= float(spawn_queue[spawn_index]["t"]):
+			_spawn_enemy(String(spawn_queue[spawn_index]["type"]))
+			spawn_index += 1
+		if wave_phase == "spawning" and spawn_index >= spawn_queue.size():
+			wave_phase = "fighting"
+
+	# --- Hero (main general) ---
+	_update_hero(dt)
+
+	# --- Wall archers ---
+	_update_archers(dt)
+
+	# --- Recruited wall heroes ---
+	_update_wall_heroes(dt)
+
+	# --- Fire zones ---
+	_update_fire_zones(dt)
+
+	# --- Projectiles ---
+	_update_projectiles(dt)
+
+	# --- Enemies ---
+	_update_enemies(dt)
+
+	# --- Cleanup & wave completion ---
+	enemies = enemies.filter(func(e: Enemy) -> bool: return is_instance_valid(e) and e.alive)
+	if active_boss != null and (not is_instance_valid(active_boss) or not active_boss.alive):
+		active_boss = null
+	if game_state == "playing" and (wave_phase == "spawning" or wave_phase == "fighting"):
+		if spawn_index >= spawn_queue.size() and enemies.is_empty():
+			_on_wave_cleared()
+
+
+# =====================================================================
+# Hero (main general)
+# =====================================================================
+
+func _hero_dmg_mult() -> float:
+	return drum_damage_mult if drum_timer > 0.0 else 1.0
+
+
+func _speed_mult() -> float:
+	return drum_speed_mult if drum_timer > 0.0 else 1.0
+
+
+func _update_hero(dt: float) -> void:
+	if hero_alive:
+		hero_attack_timer -= dt
+		if hero_attack_timer <= 0.0:
+			var acted: bool = _hero_attack()
+			hero_attack_timer = state.hero_interval() / _speed_mult()
+			if not acted:
+				hero_attack_timer = minf(hero_attack_timer, 0.15)
+	else:
+		hero_down_timer -= dt
+		hero_unit.down_left = maxf(hero_down_timer, 0.0)
+		if hero_down_timer <= 0.0:
+			hero_alive = true
+			hero_hp = state.hero_max_hp()
+			hero_unit.set_down(false)
+			hero_unit.set_hp(hero_hp, state.hero_max_hp())
+			fx.add_ring(hero_unit.position + Vector2(0.0, -40.0), 16.0, 90.0, Color(0.6, 0.95, 0.65, 0.8), 0.45, 5.0)
+			fx.add_text(hero_unit.position + Vector2(0.0, -130.0), "%s再战!" % db.main_hero_name, Color("#9ae08a"), 20, 1.0, -34.0, 10.0, true)
+			audio.play("heal", -8.0)
+			emit_event("hero_revived", {"wave": state.wave})
+	hero_unit.tick_visual(dt)
+
+
+func _hero_attack() -> bool:
+	if not hero_alive:
+		return false
+	var mh: Dictionary = db.main_hero
+	var from_x: float = db.hero_x - float(mh.get("attack_from_x", 64.0))
+	var to_x: float = db.hero_x + float(mh.get("reach", 96.0))
+	var targets: Array[Enemy] = []
+	for e in enemies:
+		if e.alive and e.position.x >= from_x and e.position.x <= to_x:
+			targets.append(e)
+	if targets.is_empty():
+		return false
+	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.x < b.position.x)
+	var dmg: float = state.hero_damage() * _hero_dmg_mult()
+	var count: int = mini(int(mh.get("cleave_targets", 3)), targets.size())
+	var pierce: float = float(mh.get("pierce", 0.25))
+	hero_unit.trigger_swing()
+	for i in count:
+		var target: Enemy = targets[i]
+		_damage_enemy(target, dmg, pierce, false, "hero")
+		fx.add_streak(hero_unit.position + Vector2(26.0, -56.0), target.position + Vector2(0.0, -32.0), Color(0.85, 1.0, 0.82, 0.85), 5.0, 0.15)
+	fx.add_ring(hero_unit.position + Vector2(34.0, -40.0), 12.0, 62.0, Color(0.9, 1.0, 0.85, 0.5), 0.2, 3.0)
+	add_trauma(0.07)
+	audio.play("spear", -12.0, _rng.randf_range(0.92, 1.08))
+	return true
+
+
+func _damage_hero(amount: float) -> void:
+	if not hero_alive:
+		return
+	hero_hp -= amount
+	hero_unit.set_hp(maxf(hero_hp, 0.0), state.hero_max_hp())
+	hero_unit.flash_hit()
+	fx.add_text(hero_unit.position + Vector2(_rng.randf_range(-14.0, 14.0), -112.0), "-%d" % int(round(amount)), Color("#ff9a7a"), 14, 0.55, -30.0)
+	if hero_hp <= 0.0:
+		hero_hp = 0.0
+		hero_alive = false
+		hero_down_timer = float(db.main_hero.get("revive_time", 6.0))
+		hero_unit.set_down(true, hero_down_timer)
+		fx.add_text(hero_unit.position + Vector2(0.0, -128.0), "主将负伤!", Color("#ffd166"), 22, 1.2, -30.0, 10.0, true)
+		add_trauma(0.45)
+		audio.play("shout", -8.0, 0.8)
+		emit_event("hero_down", {"wave": state.wave})
+
+
+# =====================================================================
+# Archers
+# =====================================================================
+
+func _in_wall_range(e: Enemy) -> bool:
+	return e.alive and e.position.x <= db.archer_range_x
+
+
+func _front_target() -> Enemy:
+	var best: Enemy = null
+	var best_x: float = INF
+	for e in enemies:
+		if e.alive and e.position.x <= db.archer_range_x and e.position.x < best_x:
+			best_x = e.position.x
+			best = e
+	return best
+
+
+func _random_target() -> Enemy:
+	var alive_list: Array[Enemy] = []
+	for e in enemies:
+		if e.alive and e.position.x <= db.archer_range_x:
+			alive_list.append(e)
+	if alive_list.is_empty():
+		return null
+	return alive_list[_rng.randi_range(0, alive_list.size() - 1)]
+
+
+func _update_archers(dt: float) -> void:
+	var archer_n: int = db.archer_count
+	if archer_timers.size() < archer_n:
+		return
+	var rain: bool = arrow_rain_timer > 0.0
+	var interval: float = state.archer_interval() / _speed_mult()
+	if rain:
+		interval /= maxf(arrow_rain_rate, 0.1)
+	interval = maxf(interval, 0.05)
+	for i in archer_n:
+		archer_timers[i] -= dt
+		if archer_timers[i] <= 0.0:
+			var target: Enemy = _front_target()
+			if target != null:
+				_fire_archer(i, target)
+				archer_timers[i] = interval
+			else:
+				archer_timers[i] = 0.0
+	if rain:
+		arrow_rain_extra_timer -= dt
+		if arrow_rain_extra_timer <= 0.0:
+			var t: Enemy = _random_target()
+			if t != null:
+				_fire_archer(_rng.randi_range(0, archer_n - 1), t, true)
+			arrow_rain_extra_timer = maxf(arrow_rain_extra_interval, 0.02)
+
+
+func _fire_archer(index: int, target: Enemy, extra: bool = false) -> void:
+	var dmg: float = state.archer_damage() * _hero_dmg_mult()
+	var is_crit: bool = _rng.randf() < state.archer_crit_chance()
+	if is_crit:
+		dmg *= state.archer_crit_mult()
+	var proj := Projectile.new()
+	proj.setup_arrow(castle.archer_bow_pos(index), target, dmg, state.archer_pierce(), is_crit)
+	proj_root.add_child(proj)
+	projectiles.append(proj)
+	castle.trigger_archer(index)
+	if not extra:
+		audio.play("bow", -15.0, _rng.randf_range(0.92, 1.12))
+
+
+# =====================================================================
+# Recruited wall heroes
+# =====================================================================
+
+func _update_wall_heroes(dt: float) -> void:
+	for id in heroes.order():
+		var lvl: int = state.hero_level_of(id)
+		if lvl <= 0:
+			continue
+		var cd: float = heroes.cooldown(id)
+		var t: float = float(hero_timers.get(id, 0.0)) - dt
+		if t <= 0.0:
+			if not enemies.is_empty():
+				if _trigger_hero_ability(id, lvl):
+					t = cd / _speed_mult()
+				else:
+					# Nothing in reach yet: check again shortly without burning the full cooldown.
+					t = 0.2
+			else:
+				t = 0.0
+		hero_timers[id] = t
+
+
+func _trigger_hero_ability(id: String, lvl: int) -> bool:
+	var d: Dictionary = heroes.def(id)
+	var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
+	var from: Vector2 = castle.wall_hero_pos(id)
+	var ctx: Dictionary = {
+		"hero_id": id,
+		"level": lvl,
+		"wave": state.wave,
+		"accent": accent,
+		"source_pos": from,
+		"hit": false,
+		"state": state,
+		"world": self,
+	}
+	runner.run(heroes.actions(id), ctx)
+	var did_hit: bool = bool(ctx.get("hit", false))
+	if heroes.requires_hit(id) and not did_hit:
+		return false
+	return true
+
+
+# =====================================================================
+# Active skills (stratagems)
+# =====================================================================
+
+func use_skill(id: String) -> void:
+	if game_state != "playing" or state == null:
+		return
+	if not skills.has(id):
+		return
+	var d: Dictionary = skills.def(id)
+	if not skills.is_unlocked(state, id):
+		audio.play("error", -10.0)
+		hud.toast(skills.unlock_label(id), Color("#ff9a7a"))
+		return
+	if float(skill_cooldowns.get(id, 0.0)) > 0.0:
+		audio.play("error", -10.0)
+		hud.toast("「%s」尚在冷却" % String(d.get("name", id)), Color("#ff9a7a"))
+		return
+	if enemies.is_empty():
+		audio.play("error", -10.0)
+		hud.toast("敌军未至，稍候再用", Color("#ff9a7a"))
+		return
+	var cost: Dictionary = skills.cost(state, id)
+	if not cost.is_empty():
+		if not currencies.can_afford(state, cost):
+			audio.play("error", -10.0)
+			hud.toast(currencies.shortage_message(cost), Color("#ff9a7a"))
+			return
+		currencies.spend(state, cost, "skill:" + id)
+	var ctx: Dictionary = {
+		"skill_id": id,
+		"wave": state.wave,
+		"accent": skills.accent(id),
+		"source_pos": Vector2(db.wall_x - 70.0, 360.0),
+		"state": state,
+		"world": self,
+	}
+	runner.run(skills.actions(id), ctx)
+	skill_cooldowns[id] = skills.cooldown(id)
+	refresh_ui()
+	emit_event("skill_cast", {"id": id, "wave": state.wave})
+
+
+# =====================================================================
+# Fire zones / projectiles / enemies
+# =====================================================================
+
+func _update_fire_zones(dt: float) -> void:
+	if fire_zones.is_empty():
+		return
+	for z in fire_zones:
+		z["time"] = float(z["time"]) - dt
+		z["tick"] = float(z["tick"]) - dt
+		var pos: Vector2 = z["pos"]
+		var radius: float = float(z["radius"])
+		var tick_interval: float = maxf(0.05, float(z.get("tick_interval", 0.25)))
+		while float(z["tick"]) <= 0.0:
+			z["tick"] = float(z["tick"]) + tick_interval
+			var tick_dmg: float = float(z["dps"]) * tick_interval
+			for e in enemies:
+				if e.alive and e.position.distance_to(pos) <= radius:
+					_damage_enemy(e, tick_dmg, float(z["pierce"]), false, "burn")
+					if e.alive:
+						e.apply_burn(float(z["dps"]) * float(z.get("burn_ratio", 0.35)), float(z.get("burn_time", 1.2)))
+	fire_zones = fire_zones.filter(func(z: Dictionary) -> bool: return float(z["time"]) > 0.0)
+
+
+func _update_projectiles(dt: float) -> void:
+	if projectiles.is_empty():
+		return
+	for proj in projectiles:
+		if not is_instance_valid(proj):
+			continue
+		proj.advance(dt)
+		if proj.done:
+			if not proj.lost:
+				_resolve_projectile(proj)
+			proj.queue_free()
+	projectiles = projectiles.filter(func(p: Projectile) -> bool: return is_instance_valid(p) and not p.done)
+
+
+func _resolve_projectile(proj: Projectile) -> void:
+	if proj.kind == "arrow":
+		var target: Enemy = proj.target
+		if target != null and is_instance_valid(target) and target.alive:
+			_damage_enemy(target, proj.damage, proj.pierce, proj.crit, "archer")
+			fx.add_burst(target.position + Vector2(0.0, -34.0), Color("#ffe9b0") if proj.crit else Color("#d8c8a8"), 5 if not proj.crit else 9, 130.0, 0.28, 2.6, 120.0, "spark")
+			if proj.crit:
+				audio.play("crit", -12.0, _rng.randf_range(0.95, 1.1))
+			else:
+				audio.play("hit", -20.0, _rng.randf_range(0.9, 1.15))
+	else:
+		var dest: Vector2 = proj.dest
+		var radius: float = proj.radius
+		var hit: bool = false
+		for e in enemies:
+			if e.alive and e.position.distance_to(dest) <= radius + e.radius * 0.5:
+				_damage_enemy(e, proj.damage, proj.pierce, false, "skill")
+				if e.alive:
+					e.apply_burn(proj.burn_dps, proj.burn_time)
+				hit = true
+		var ic: Color = proj.impact_color
+		fx.add_ring(dest, 20.0, radius * 1.15, Color(ic.r, ic.g, ic.b, 0.85), 0.4, 6.0)
+		fx.add_burst(dest, Color("#ff8a3c"), 16, 190.0, 0.55, 4.0, -30.0, "spark")
+		fx.add_text(dest + Vector2(0.0, -50.0), proj.impact_text, ic, 22, 0.9, -34.0, 10.0, true)
+		audio.play(proj.impact_sound if proj.impact_sound != "" else "fire", -8.0)
+		add_trauma(0.18)
+		if not hit:
+			fx.add_burst(dest, Color("#ffcf8a"), 6, 120.0, 0.4, 3.0, 40.0, "spark")
+
+
+func _update_enemies(dt: float) -> void:
+	if enemies.is_empty():
+		return
+	var hero_block_x: float = db.hero_x + float(db.main_hero.get("block_offset", 46.0))
+	var wall_block_x: float = db.wall_x + db.wall_block_offset
+	for e in enemies:
+		if not e.alive:
+			continue
+		var stunned: bool = false
+		if e.stun_timer > 0.0:
+			e.stun_timer = maxf(0.0, e.stun_timer - dt)
+			stunned = true
+		if e.burn_time > 0.0:
+			e.burn_time = maxf(0.0, e.burn_time - dt)
+			e.burn_tick -= dt
+			if e.burn_tick <= 0.0:
+				e.burn_tick = 0.5
+				_damage_enemy(e, e.burn_dps * 0.5, 0.5, false, "burn")
+				if not e.alive:
+					continue
+				fx.add_burst(e.position + Vector2(0.0, -40.0 * e.body_scale), Color("#ff8a3c"), 3, 70.0, 0.35, 3.0, -60.0, "spark")
+		if e.heal_power > 0.0 and e.heal_interval > 0.0:
+			e.heal_timer -= dt
+			if e.heal_timer <= 0.0:
+				e.heal_timer = e.heal_interval
+				_healer_pulse(e)
+		var moving: bool = false
+		var stop_x: float = (hero_block_x if hero_alive else wall_block_x) + e.stop_x
+		if not stunned:
+			if e.position.x > stop_x:
+				var before: float = e.position.x
+				e.position.x = maxf(stop_x, e.position.x - e.speed * dt)
+				e.progress += before - e.position.x
+				moving = true
+		if e.position.x <= stop_x + 0.01:
+			e.atk_timer -= dt
+			if e.atk_timer <= 0.0:
+				e.atk_timer = e.atk_interval
+				e.attack_anim = 0.25
+				if hero_alive:
+					_damage_hero(e.dmg)
+					audio.play("hit", -18.0, _rng.randf_range(0.85, 1.05))
+				else:
+					_damage_castle(e.wall_dmg)
+					if game_state != "playing":
+						return
+				if not e.alive:
+					continue
+		e.tick_visual(dt, moving)
+
+
+func _healer_pulse(healer: Enemy) -> void:
+	var best: Enemy = null
+	var best_ratio: float = 0.999
+	for e in enemies:
+		if not e.alive or e == healer:
+			continue
+		if e.position.distance_to(healer.position) > healer.heal_range:
+			continue
+		if e.hp_ratio() < best_ratio:
+			best_ratio = e.hp_ratio()
+			best = e
+	if best == null:
+		return
+	var amount: float = best.max_hp * healer.heal_power
+	best.heal(amount)
+	fx.add_ring(best.position + Vector2(0.0, -30.0 * best.body_scale), 8.0, 34.0, Color(0.55, 0.9, 0.6, 0.75), 0.4, 3.0)
+	fx.add_text(best.position + Vector2(0.0, -72.0 * best.body_scale), "+%d" % int(round(amount)), Color("#8fe08a"), 14, 0.6, -30.0)
+
+
+func _damage_enemy(enemy: Enemy, amount: float, pierce: float, crit: bool, source: String) -> void:
+	if not enemy.alive or amount <= 0.0:
+		return
+	var eff_armor: float = clampf(enemy.armor - pierce, 0.0, 0.9)
+	var dealt: float = amount * (1.0 - eff_armor)
+	enemy.take_raw_damage(dealt)
+	var show_number: bool = true
+	var color: Color = Color("#fff2d0")
+	var size: int = 16
+	var serif: bool = false
+	match source:
+		"archer":
+			show_number = crit
+			if crit:
+				color = Color("#ffd35a")
+				size = 22
+				serif = true
+		"hero":
+			color = Color("#c8f0b8")
+			size = 17
+		"ability":
+			color = Color("#ffd9a0")
+			size = 18
+		"skill":
+			color = Color("#ffa25c")
+			size = 22
+			serif = true
+		"burn":
+			show_number = false
+	if show_number:
+		var top: float = -78.0 * enemy.body_scale
+		fx.add_text(enemy.position + Vector2(_rng.randf_range(-10.0, 10.0), top), str(int(round(dealt))), color, size, 0.7, -44.0, 20.0, serif)
+	if enemy.hp <= 0.0:
+		_kill_enemy(enemy)
+
+
+func _kill_enemy(enemy: Enemy) -> void:
+	if not enemy.alive:
+		return
+	var gold: int = enemy.bounty
+	state.kills += 1
+	var pid: String = currencies.primary_id()
+	var added: int = currencies.grant(state, pid, gold, "kill")
+	notify_currency_changed(pid, added, "kill")
+	var was_boss: bool = enemy.is_boss
+	var center: Vector2 = enemy.position + Vector2(0.0, -34.0 * enemy.body_scale)
+	fx.add_coin_burst(center, gold)
+	fx.add_burst(center, Color("#d9c7a3"), 10 if not was_boss else 26, 150.0 if not was_boss else 260.0, 0.5, 3.2, 160.0, "smoke")
+	audio.play("die", -14.0, _rng.randf_range(0.85, 1.1))
+	audio.play("coin", -16.0, _rng.randf_range(0.95, 1.15))
+	enemy.start_death()
+	add_trauma(0.06)
+	if was_boss:
+		active_boss = null
+		add_trauma(0.75)
+		fx.add_banner("斩获 %s!" % enemy.display_name, "首领伏诛 · 赏金 +%d" % gold, Palette.GOLD, 2.0)
+		audio.play("recruit", -4.0)
+	refresh_ui()
+	var payload: Dictionary = {
+		"type": enemy.type_id, "name": enemy.display_name, "bounty": gold,
+		"kills": state.kills, "is_boss": was_boss, "wave": state.wave,
+	}
+	if was_boss:
+		emit_event("boss_killed", payload)
+	emit_event("enemy_killed", payload)
+
+
+func _damage_castle(amount: float) -> void:
+	if state == null:
+		return
+	state.take_damage(amount)
+	castle.flash_hit()
+	var max_hp: float = maxf(state.wall_max_hp(), 0.001)
+	castle.set_hp_ratio(state.castle_hp / max_hp)
+	add_trauma(clampf(amount / 55.0, 0.14, 0.55))
+	fx.add_text(Vector2(db.wall_x - 46.0 + _rng.randf_range(-16.0, 16.0), db.ground_y - 64.0), "-%d" % int(round(amount)), Color("#ff8a6a"), 20, 0.8, -42.0, 24.0, true)
+	audio.play("wall_hit", -8.0, _rng.randf_range(0.9, 1.08))
+	refresh_ui()
+	emit_event("wall_damaged", {"amount": amount, "ratio": state.castle_hp / max_hp, "wave": state.wave})
+	if state.castle_hp <= 0.0:
+		_game_over()
+
+
+# =====================================================================
+# Headless autoplay helpers (tests / balance)
+# =====================================================================
+
+func debug_start(seed_value: int = 12345, auto_buy: bool = true, auto_skills: bool = true) -> void:
+	_rng.seed = seed_value
+	_debug_auto_buy = auto_buy
+	_debug_auto_skills = auto_skills
+	_debug_ai_timer = 0.0
+	start_new_game()
+
+
+func debug_autoplay(max_seconds: float = 900.0, max_wave: int = 60, dt: float = 0.05) -> Dictionary:
+	var elapsed: float = 0.0
+	while game_state == "playing" and elapsed < max_seconds and state.wave <= max_wave:
+		_debug_ai_timer -= dt
+		if _debug_ai_timer <= 0.0:
+			_debug_ai_timer = 0.35
+			_debug_ai_tick()
+		_step(dt)
+		fx.update_fx(dt)
+		elapsed += dt
+		if game_state == "playing":
+			_update_shake()
+	return {
+		"game_state": game_state,
+		"wave": state.wave if state != null else 0,
+		"kills": state.kills if state != null else 0,
+		"gold": state.gold if state != null else 0,
+		"currencies": state.currencies.duplicate() if state != null else {},
+		"castle_hp": state.castle_hp if state != null else 0.0,
+		"elapsed": elapsed,
+		"upgrades": state.upgrades.duplicate() if state != null else {},
+		"heroes": state.heroes.duplicate() if state != null else {},
+	}
+
+
+func _debug_ai_tick() -> void:
+	if state == null or game_state != "playing":
+		return
+	if _debug_auto_skills:
+		if enemies.size() >= 5:
+			# Cast the most impactful stratagem first (drum -> arrow rain -> rock -> fire, then any extras).
+			var order: Array[String] = skills.order()
+			for i in range(order.size() - 1, -1, -1):
+				var sid: String = order[i]
+				if sid == "drum" and drum_timer > 0.0:
+					continue
+				if sid == "arrow_rain" and arrow_rain_timer > 0.0:
+					continue
+				if float(skill_cooldowns.get(sid, 0.0)) <= 0.0:
+					use_skill(sid)
+	if not _debug_auto_buy:
+		return
+	# Spend like a reasonable player: keep the wall standing, recruit heroes, then upgrade efficiently.
+	if state.castle_hp < state.wall_max_hp() * 0.6 and upgrades.can_buy(state, "wall"):
+		_on_upgrade_pressed("wall")
+		return
+	var recruit_priority: Array[String] = ["zhang_fei", "zhao_yun", "hua_tuo", "huang_zhong", "zhuge_liang"]
+	for id in heroes.order():
+		if not recruit_priority.has(id):
+			recruit_priority.append(id)
+	for id in recruit_priority:
+		if heroes.has(id) and state.hero_level_of(id) == 0 and heroes.can_buy(state, id):
+			_on_hero_pressed(id)
+			return
+	# Upgrade priority weighted by value; pick the cheapest affordable among the core tracks.
+	var candidates: Array[String] = []
+	for id in ["archer_dmg", "archer_speed", "pierce", "hero"]:
+		if upgrades.has(id):
+			candidates.append(id)
+	candidates.sort_custom(func(a: String, b: String) -> bool: return _gold_cost(upgrades.cost(state, a)) < _gold_cost(upgrades.cost(state, b)))
+	for id in candidates:
+		if upgrades.can_buy(state, id):
+			_on_upgrade_pressed(id)
+			return
+	for id in heroes.order():
+		if state.hero_level_of(id) > 0 and heroes.can_buy(state, id):
+			_on_hero_pressed(id)
+			return
+
+
+func _gold_cost(cost: Dictionary) -> int:
+	return int(cost.get(currencies.primary_id(), 0))

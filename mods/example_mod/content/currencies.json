@@ -1,0 +1,11 @@
+[
+  {
+    "id": "merit",
+    "name": "军功",
+    "glyph": "功",
+    "color": "#e08a5a",
+    "start": 0,
+    "cap": 999,
+    "primary": false
+  }
+]

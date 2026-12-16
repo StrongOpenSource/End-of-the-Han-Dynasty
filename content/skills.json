@@ -1,0 +1,69 @@
+[
+  {
+    "id": "fire",
+    "name": "火攻",
+    "key": "Q",
+    "alt_key": "1",
+    "cooldown": 18.0,
+    "unlock": {"wave": 1},
+    "accent": "#f07a3c",
+    "desc": "焚烧最密集的敌群，持续灼烧",
+    "actions": [
+      {"op": "fire_zone", "target": "densest", "radius": 130, "duration": 3.0, "total": {"base": 120, "per_wave": 60}, "pierce": 0.4, "burn_ratio": 0.35, "burn_time": 1.2},
+      {"op": "fx_text", "pos": "last_pos", "offset": [0, -56], "text": "火攻!", "color": {"color": "accent", "lighten": 0.2}, "size": 26, "life": 1.0, "rise": -32, "gravity": 10, "serif": true},
+      {"op": "fx_burst", "pos": "last_pos", "color": "#ff8a3c", "count": 18, "speed": 200, "life": 0.6, "size": 4.0, "gravity": -40, "kind": "spark"},
+      {"op": "sound", "name": "fire", "volume_db": -5},
+      {"op": "trauma", "amount": 0.3}
+    ]
+  },
+  {
+    "id": "rock",
+    "name": "落石",
+    "key": "W",
+    "alt_key": "2",
+    "cooldown": 24.0,
+    "unlock": {"wave": 1},
+    "accent": "#b9a58a",
+    "desc": "落石轰击全场敌军并眩晕",
+    "actions": [
+      {"op": "fx_boulders", "count": 8, "radius": 20, "radius_per_target": 0.4, "delay": 0.3},
+      {"op": "damage_all", "damage": {"base": 80, "per_wave": 45}, "pierce": 0.5, "stun": 1.2, "source": "skill"},
+      {"op": "fx_text", "pos": {"x": 704, "y": 220}, "text": "落石!", "color": "#e6d3b3", "size": 28, "life": 1.0, "rise": -28, "gravity": 10, "serif": true},
+      {"op": "sound", "name": "rock", "volume_db": -4},
+      {"op": "trauma", "amount": 0.65}
+    ]
+  },
+  {
+    "id": "arrow_rain",
+    "name": "箭雨",
+    "key": "E",
+    "alt_key": "3",
+    "cooldown": 22.0,
+    "unlock": {"wave": 4},
+    "accent": "#e0c068",
+    "desc": "5秒内弓弩射速大幅提升并降下箭雨",
+    "actions": [
+      {"op": "buff", "kind": "arrow_rain", "time": 5.0, "rate": 2.2, "extra_interval": 0.14},
+      {"op": "fx_banner", "title": "箭 雨", "sub": "弓弩齐发 · {buff_time:%.0f} 秒内射速大增", "color": {"color": "accent", "lighten": 0.25}, "life": 1.4},
+      {"op": "sound", "name": "horn", "volume_db": -8, "pitch": 1.25},
+      {"op": "trauma", "amount": 0.2}
+    ]
+  },
+  {
+    "id": "drum",
+    "name": "战鼓",
+    "key": "R",
+    "alt_key": "4",
+    "cooldown": 30.0,
+    "unlock": {"wave": 7},
+    "accent": "#c94f3d",
+    "desc": "8秒内全军伤害与攻速提升",
+    "actions": [
+      {"op": "buff", "kind": "drum", "time": 8.0, "dmg_mult": 1.5, "speed_mult": 1.4},
+      {"op": "fx_banner", "title": "战 鼓 齐 鸣", "sub": "全军伤害与攻速提升 · {buff_time:%.0f} 秒", "color": {"color": "accent", "lighten": 0.2}, "life": 1.4},
+      {"op": "fx_ring", "pos": "hero", "offset": [0, -36], "r0": 30, "r1": 130, "color": {"color": "#f2664d", "alpha": 0.8}, "life": 0.5, "width": 6},
+      {"op": "sound", "name": "drum", "volume_db": -4},
+      {"op": "trauma", "amount": 0.35}
+    ]
+  }
+]

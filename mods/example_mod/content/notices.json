@@ -1,0 +1,34 @@
+[
+  {
+    "id": "mod_welcome",
+    "placement": "play",
+    "style": "toast",
+    "text": "军功犒赏开启：斩将得军功，可招募太史慈",
+    "color": "#e08a5a",
+    "duration": 2.6
+  },
+  {
+    "id": "mod_merit_gain",
+    "placement": "play",
+    "style": "toast",
+    "text": "斩将获军功 +{granted_merit}",
+    "color": "#e08a5a",
+    "duration": 2.0
+  },
+  {
+    "id": "mod_supply",
+    "placement": "play",
+    "style": "toast",
+    "text": "乡勇来投 · 军功 +{granted_merit}",
+    "color": "#f0cf7a",
+    "duration": 2.0
+  },
+  {
+    "id": "mod_title_notice",
+    "placement": "title",
+    "priority": 4,
+    "title": "模组 · 军功犒赏",
+    "body": "斩将积军功，军功达三者可招募太史慈。",
+    "color": "#e08a5a"
+  }
+]

@@ -1,0 +1,81 @@
+[
+  {
+    "id": "opening_notice",
+    "trigger": "game_start",
+    "once": true,
+    "conditions": [
+      {"type": "payload", "key": "resumed", "eq": false}
+    ],
+    "actions": [
+      {"op": "show_notice", "id": "opening"}
+    ]
+  },
+  {
+    "id": "boss_warning",
+    "trigger": "wave_cleared",
+    "once": true,
+    "conditions": [
+      {"type": "wave", "eq": 9}
+    ],
+    "actions": [
+      {"op": "show_notice", "id": "boss_warning"}
+    ]
+  },
+  {
+    "id": "skill_unlock_arrow_rain",
+    "trigger": "wave_start",
+    "once": true,
+    "conditions": [
+      {"type": "wave", "eq": 4}
+    ],
+    "actions": [
+      {"op": "show_notice", "id": "skill_arrow_rain_unlocked"}
+    ]
+  },
+  {
+    "id": "skill_unlock_drum",
+    "trigger": "wave_start",
+    "once": true,
+    "conditions": [
+      {"type": "wave", "eq": 7}
+    ],
+    "actions": [
+      {"op": "show_notice", "id": "skill_drum_unlocked"}
+    ]
+  },
+  {
+    "id": "hero_recruited_tip",
+    "trigger": "hero_bought",
+    "once": true,
+    "conditions": [
+      {"type": "payload", "key": "recruited", "eq": true}
+    ],
+    "actions": [
+      {"op": "show_notice", "id": "hero_tip"}
+    ]
+  },
+  {
+    "id": "wall_crisis",
+    "trigger": "wall_damaged",
+    "cooldown": 25.0,
+    "conditions": [
+      {"type": "wall_ratio", "below": 0.35, "above": 0.0}
+    ],
+    "actions": [
+      {"op": "show_notice", "id": "wall_crisis"}
+    ]
+  },
+  {
+    "id": "campaign_cleared",
+    "trigger": "wave_cleared",
+    "once": true,
+    "conditions": [
+      {"type": "payload", "key": "campaign_cleared", "eq": true}
+    ],
+    "actions": [
+      {"op": "show_notice", "id": "campaign_cleared"},
+      {"op": "sound", "name": "recruit", "volume_db": -4},
+      {"op": "trauma", "amount": 0.3}
+    ]
+  }
+]
