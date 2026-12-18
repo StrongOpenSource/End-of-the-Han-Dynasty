@@ -45,8 +45,18 @@ jobs:
         run: |
           if [ ! -x "$HOME/godot/godot" ]; then
             mkdir -p "$HOME/godot"
-            curl -fsSL -o /tmp/godot.zip \
-              "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip"
+            ok=0
+            for attempt in 1 2 3 4 5; do
+              if curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 \
+                -o /tmp/godot.zip \
+                "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip"; then
+                ok=1
+                break
+              fi
+              echo "Godot download failed (attempt $attempt), retrying..."
+              sleep 5
+            done
+            test "$ok" = "1"
             unzip -q /tmp/godot.zip -d "$HOME/godot"
             mv "$HOME/godot/Godot_v4.8-stable_linux.x86_64" "$HOME/godot/godot"
             chmod +x "$HOME/godot/godot"
@@ -57,8 +67,18 @@ jobs:
           TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.8.stable"
           if [ ! -f "$TEMPLATE_DIR/web_release.zip" ]; then
             mkdir -p "$TEMPLATE_DIR"
-            curl -fsSL -o /tmp/templates.tpz \
-              "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
+            ok=0
+            for attempt in 1 2 3 4 5; do
+              if curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 \
+                -o /tmp/templates.tpz \
+                "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"; then
+                ok=1
+                break
+              fi
+              echo "Template download failed (attempt $attempt), retrying..."
+              sleep 5
+            done
+            test "$ok" = "1"
             unzip -q -j /tmp/templates.tpz "templates/web_*" -d "$TEMPLATE_DIR"
             echo "4.8.stable" > "$TEMPLATE_DIR/version.txt"
           fi
