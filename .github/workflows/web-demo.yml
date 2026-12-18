@@ -32,8 +32,6 @@ jobs:
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Cache Godot and Web templates
         uses: actions/cache@v4
@@ -68,6 +66,7 @@ jobs:
 
       - name: Export Web build
         run: |
+          mkdir -p build/web
           "$HOME/godot/godot" --headless --path . --import
           "$HOME/godot/godot" --headless --path . --export-release "Web" build/web/index.html
 
