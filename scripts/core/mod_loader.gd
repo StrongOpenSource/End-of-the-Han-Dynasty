@@ -21,7 +21,7 @@ static func scan(dirs: Array[String] = []) -> Array[Dictionary]:
 		scan_dirs = [BUILTIN_DIR, USER_DIR]
 	for d in scan_dirs:
 		var source: String = "user" if d.begins_with("user://") else "builtin"
-		if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(d)):
+		if not DirAccess.dir_exists_absolute(d):
 			continue
 		var da: DirAccess = DirAccess.open(d)
 		if da == null:
@@ -82,7 +82,7 @@ static func set_enabled(id: String, enabled: bool) -> Error:
 
 static func reset_state() -> void:
 	if FileAccess.file_exists(STATE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(STATE_PATH))
+		DirAccess.remove_absolute(STATE_PATH)
 
 
 static func _read_json(path: String) -> Variant:

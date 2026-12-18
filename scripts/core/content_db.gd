@@ -265,7 +265,7 @@ func _mod_error(rep: Dictionary, message: String) -> void:
 
 
 func _load_pack_dir(dir: String, pack_id: String) -> void:
-	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(dir)):
+	if not DirAccess.dir_exists_absolute(dir):
 		if pack_id != _base_pack_id:
 			_err(pack_id, "缺少 content 目录：%s" % dir)
 		return

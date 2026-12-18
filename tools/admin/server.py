@@ -77,7 +77,7 @@ def write_json(path: Path, value) -> None:
 def project_name() -> str:
     text = (ROOT / "project.godot").read_text(encoding="utf-8", errors="replace")
     m = re.search(r'config/name="([^"]*)"', text)
-    return m.group(1) if m else "han-castle"
+    return m.group(1) if m else "End-of-the-Han-Dynasty"
 
 
 def user_data_dir() -> Path:

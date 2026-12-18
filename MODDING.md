@@ -505,7 +505,7 @@ mods/example_mod/
 ## 9. 改完内容后怎么验证
 
 ```bash
-cd han-castle
+cd End-of-the-Han-Dynasty
 GODOT="${GODOT_BIN:-godot}"   # 指向你的 Godot 4.8 可执行文件
 
 # 首次克隆后建议先导入一次资源：

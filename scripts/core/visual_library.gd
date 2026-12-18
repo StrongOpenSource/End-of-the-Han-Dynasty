@@ -216,8 +216,22 @@ func _load_texture(path: String) -> Texture2D:
 		if res is Texture2D:
 			return res
 	if FileAccess.file_exists(path):
+		var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+		if bytes.is_empty():
+			return null
 		var img := Image.new()
-		var err: int = img.load(ProjectSettings.globalize_path(path))
+		var lower: String = path.to_lower()
+		var err: int = ERR_FILE_UNRECOGNIZED
+		if lower.ends_with(".png"):
+			err = img.load_png_from_buffer(bytes)
+		elif lower.ends_with(".webp"):
+			err = img.load_webp_from_buffer(bytes)
+		elif lower.ends_with(".jpg") or lower.ends_with(".jpeg"):
+			err = img.load_jpg_from_buffer(bytes)
+		elif lower.ends_with(".svg"):
+			err = img.load_svg_from_buffer(bytes)
+		else:
+			err = img.load(ProjectSettings.globalize_path(path))
 		if err == OK and not img.is_empty():
 			return ImageTexture.create_from_image(img)
 	return null

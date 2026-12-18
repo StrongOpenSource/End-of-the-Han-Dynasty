@@ -4,6 +4,8 @@
 
 游戏中，玩家负责守卫一座孤城：城墙上的弓弩手自动射击，关羽在阵前拦截敌军，玩家可招募武将、施放计策，抵御持续来袭的敌人。每十波会出现一名首领。
 
+在线试玩：[汉末.起源 Web 试玩版](https://wbapp-bfpiutgbucgtsn3xanylzl.apps.workbuddy.host/?sharecode=5EWTNUNCLC)
+
 ![标题界面](docs/screenshots/title.png)
 
 | 战斗与计策 | 招贤纳士 |
@@ -34,6 +36,23 @@ python tools/admin/server.py
 ```
 
 默认访问地址为 http://127.0.0.1:8765/ 。后台仅依赖 Python 标准库，无需安装额外组件；将 `GODOT_BIN` 指向 Godot 4.8 可执行文件后，可在后台直接调用 Godot 进行内容校验。关闭命令行窗口后服务停止。
+
+## 网页试玩版
+
+导出 Web 构建并在本地预览：
+
+```bash
+# 先将 Godot 4.8 路径写入 .env（可参考 .env.example），然后构建并自动打开预览：
+python tools/build_web.py --open
+
+# 也可以先构建，再单独启动预览服务：
+python tools/build_web.py
+python tools/serve_web.py
+```
+
+Windows 下也可以直接双击 `tools/预览网页版.bat`。浏览器打开 http://127.0.0.1:8080/ 即可试玩。手机与电脑处于同一局域网时，可运行 `python tools/serve_web.py --host 0.0.0.0`，再访问终端打印的局域网地址。`build/web/` 是完整的静态站点，可直接部署到任意静态托管平台。
+
+项目内置 GitHub Actions 工作流 `.github/workflows/web-demo.yml`：推送到 `main` 分支后，会自动导出并发布到 GitHub Pages。首次使用时，需要在仓库 `Settings → Pages` 中将 `Source` 设为 `GitHub Actions`；此后每次推送游戏内容、脚本或资源变更，试玩地址都会自动更新。
 
 ## 操作与玩法
 
@@ -97,7 +116,10 @@ GODOT="${GODOT_BIN:-godot}"
 ## 目录结构
 
 ```text
-han-castle/
+End-of-the-Han-Dynasty/
+├── .github/workflows/     web-demo.yml：推送到 main 后自动导出并发布到 GitHub Pages
+├── .env.example           本地 Godot 路径配置示例（复制为 .env）
+├── export_presets.cfg     Web 导出预设
 ├── project.godot          工程配置（1280×720、横屏、GL Compatibility）
 ├── scenes/Main.tscn       入口场景
 ├── content/               基础内容包（JSON）
@@ -107,7 +129,7 @@ han-castle/
 │   ├── modules/           各内容模块
 │   └── ...                战斗、视图、HUD、存档
 ├── assets/                字体子集与程序化音效
-├── tools/                 资源生成、波次规格、内容校验、内容后台
+├── tools/                 资源生成、波次规格、内容校验、内容后台、Web 构建与预览
 ├── tests/                 逻辑 / 集成 / UI 测试与截图脚本
 ├── docs/screenshots/      README 用图
 └── MODDING.md             内容与模组开发指南
