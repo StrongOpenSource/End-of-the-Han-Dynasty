@@ -4,7 +4,7 @@
 
 游戏中，玩家负责守卫一座孤城：城墙上的弓弩手自动射击，关羽在阵前拦截敌军，玩家可招募武将、施放计策，抵御持续来袭的敌人。每十波会出现一名首领。
 
-在线试玩：[汉末.起源 Web 试玩版](https://wbapp-bfpiutgbucgtsn3xanylzl.apps.workbuddy.host/?sharecode=5EWTNUNCLC)
+在线试玩：[https://hanmo.v6.rocks/](https://hanmo.v6.rocks/)
 
 ![标题界面](docs/screenshots/title.png)
 
