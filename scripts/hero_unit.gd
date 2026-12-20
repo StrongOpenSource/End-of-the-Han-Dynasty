@@ -2,8 +2,8 @@ class_name HeroUnit
 extends Node2D
 ## 关羽 — the melee general standing in front of the wall. Purely visual; main.gd owns HP/combat.
 
-const FONT_BODY: Font = preload("res://assets/fonts/NotoSansSC.ttf")
-const FONT_SERIF: Font = preload("res://assets/fonts/NotoSerifSC.ttf")
+const FONT_BODY: Font = preload("res://assets/fonts/HanmoHand.ttf")
+const FONT_SERIF: Font = preload("res://assets/fonts/HanmoHand.ttf")
 
 var max_hp: float = 300.0
 var hp: float = 300.0

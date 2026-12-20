@@ -20,8 +20,8 @@ signal hero_pressed(id: String)
 signal skill_pressed(id: String)
 signal mods_reload_requested
 
-const FONT_BODY: Font = preload("res://assets/fonts/NotoSansSC.ttf")
-const FONT_SERIF: Font = preload("res://assets/fonts/NotoSerifSC.ttf")
+const FONT_BODY: Font = preload("res://assets/fonts/HanmoHand.ttf")
+const FONT_SERIF: Font = preload("res://assets/fonts/HanmoHand.ttf")
 
 var game: Node = null
 var state: RunState = null

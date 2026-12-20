@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Build subset CJK fonts and synthesized SFX for 汉末.起源.
 
-Fonts: Noto Serif SC / Noto Sans SC (SIL OFL) subset to the characters used by the game.
+Fonts: CEF Fonts CJK (SIL OFL 1.1) subset to the characters used by the game and renamed
+to "Hanmo Hand" as required for modified versions. Place the original font at
+tools/font_sources/CEFFontsCJK-Regular.ttf (or set CEF_FONT_SRC) before running.
+Source: https://github.com/Partyb0ssishere/cef-fonts-cjk
 Audio: small procedural WAVs written with the Python standard library only.
 """
 from __future__ import annotations
 
 import math
+import os
 import random
 import struct
 import subprocess
@@ -17,10 +21,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FONTS_DIR = ROOT / "assets" / "fonts"
 AUDIO_DIR = ROOT / "assets" / "audio"
-FONT_SOURCES = {
-    "NotoSerifSC.ttf": Path(r"C:/Windows/Fonts/NotoSerifSC-VF.ttf"),
-    "NotoSansSC.ttf": Path(r"C:/Windows/Fonts/NotoSansSC-VF.ttf"),
-}
+SUBSET_FAMILY = "Hanmo Hand"
+SUBSET_STYLE = "Regular"
+FONT_SOURCE_CANDIDATES = [
+    Path(os.environ["CEF_FONT_SRC"]) if os.environ.get("CEF_FONT_SRC") else None,
+    ROOT / "tools" / "font_sources" / "CEFFontsCJK-Regular.ttf",
+    Path(r"C:/Windows/Fonts/CEFFontsCJK-Regular.ttf"),
+]
+FONT_OUTPUT = "HanmoHand.ttf"
 EXTRA_CHARS = (
     "汉末.起源黄巾流寇飞贼力士西凉铁骑董卓盾卫太平妖道张角华雄吕布天公将军大贤良师猛将祸国太师"
     "苍天已死关羽张飞赵云黄忠诸葛亮华佗青龙偃月刀燕人怒吼龙胆百步穿杨火计青囊强弓连弩破甲城防主将"
@@ -49,24 +57,43 @@ def collect_text() -> str:
     return "".join(sorted(c for c in chars if c.isprintable() or c == "\n"))
 
 
+def _rename_font(path: Path, family: str, style: str) -> None:
+    """OFL requires modified versions to drop the original font name; give the subset its own."""
+    from fontTools.ttLib import TTFont
+
+    font = TTFont(str(path))
+    full = f"{family} {style}" if style != "Regular" else family
+    postscript = f"{family.replace(' ', '')}-{style}"
+    values = {
+        1: family, 2: style, 3: f"{family};{style};subset", 4: full, 6: postscript,
+        16: family, 17: style,
+    }
+    for rec in font["name"].names:
+        if rec.nameID in values:
+            rec.string = values[rec.nameID]
+    font.save(str(path))
+    font.close()
+
+
 def subset_fonts() -> None:
     FONTS_DIR.mkdir(parents=True, exist_ok=True)
     text = collect_text()
+    src = next((p for p in FONT_SOURCE_CANDIDATES if p is not None and p.exists()), None)
+    if src is None:
+        print("CEF font source not found; keeping existing subset in assets/fonts/", file=sys.stderr)
+        return
     text_file = ROOT / "tools" / ".font_chars.txt"
     text_file.write_text(text, encoding="utf-8")
     try:
-        for out_name, src in FONT_SOURCES.items():
-            if not src.exists():
-                print(f"missing font source: {src}", file=sys.stderr)
-                continue
-            out = FONTS_DIR / out_name
-            cmd = [
-                sys.executable, "-m", "fontTools.subset", str(src),
-                f"--text-file={text_file}", f"--output-file={out}",
-                "--layout-features=*", "--no-hinting", "--desubroutinize",
-            ]
-            subprocess.run(cmd, check=True, capture_output=True)
-            print(f"font: {out.name} {out.stat().st_size // 1024} KB ({len(text)} chars)")
+        out = FONTS_DIR / FONT_OUTPUT
+        cmd = [
+            sys.executable, "-m", "fontTools.subset", str(src),
+            f"--text-file={text_file}", f"--output-file={out}",
+            "--layout-features=*", "--no-hinting", "--desubroutinize",
+        ]
+        subprocess.run(cmd, check=True, capture_output=True)
+        _rename_font(out, SUBSET_FAMILY, SUBSET_STYLE)
+        print(f"font: {out.name} {out.stat().st_size // 1024} KB ({len(text)} chars)")
     finally:
         text_file.unlink(missing_ok=True)
 

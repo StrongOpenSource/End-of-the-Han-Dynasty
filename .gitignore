@@ -14,3 +14,6 @@ tests/admin_screenshots/
 # Web 导出产物与本地环境配置
 build/
 .env
+
+# 字体源文件（体积较大，仅在本地重新生成子集时使用）
+tools/font_sources/

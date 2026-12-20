@@ -1,6 +1,6 @@
 # 汉末.起源
 
-《汉末.起源》是一款以东汉末年黄巾之乱为背景的 2D 塔防 / 守城游戏，使用 Godot 4.8 与 GDScript 4 开发。游戏美术采用运行时矢量绘制，音效由脚本合成，字体使用 Noto Serif/Sans SC 子集（SIL OFL），不依赖额外的运行时组件。
+《汉末.起源》是一款以东汉末年黄巾之乱为背景的 2D 塔防 / 守城游戏，使用 Godot 4.8 与 GDScript 4 开发。游戏美术采用运行时矢量绘制，音效由脚本合成，字体使用 CEF Fonts CJK 子集（SIL OFL 1.1，已更名为 Hanmo Hand），不依赖额外的运行时组件。
 
 游戏中，玩家负责守卫一座孤城：城墙上的弓弩手自动射击，关羽在阵前拦截敌军，玩家可招募武将、施放计策，抵御持续来袭的敌人。每十波会出现一名首领。
 
@@ -111,7 +111,7 @@ GODOT="${GODOT_BIN:-godot}"
 "$GODOT" --headless --path . --script res://tools/validate_content.gd
 ```
 
-当前测试结果：`test_logic.gd` 3813 项、`test_game.gd` 194 项、`test_ui_input.gd` 61 项全部通过，内容校验 0 error / 0 warning。`test_logic.gd` 同时检查字体子集是否覆盖全部界面文案。需要重新生成截图时，可运行 `tests/capture.gd`。测试会自动备份并恢复存档与模组状态。
+当前测试结果：`test_logic.gd` 3812 项、`test_game.gd` 198 项、`test_ui_input.gd` 61 项全部通过，内容校验 0 error / 0 warning。`test_logic.gd` 同时检查字体子集是否覆盖全部界面文案。需要重新生成截图时，可运行 `tests/capture.gd`。测试会自动备份并恢复存档与模组状态。
 
 ## 目录结构
 
@@ -128,7 +128,7 @@ End-of-the-Han-Dynasty/
 │   ├── core/              ContentDB、模组加载、事件、动作、贴图解析
 │   ├── modules/           各内容模块
 │   └── ...                战斗、视图、HUD、存档
-├── assets/                字体子集与程序化音效
+├── assets/                字体子集、字体许可与程序化音效
 ├── tools/                 资源生成、波次规格、内容校验、内容后台、Web 构建与预览
 ├── tests/                 逻辑 / 集成 / UI 测试与截图脚本
 ├── docs/screenshots/      README 用图

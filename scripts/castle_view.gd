@@ -2,8 +2,8 @@ class_name CastleView
 extends Node2D
 ## Draws the fortress wall, battlements, banner, torches, wall archers and recruited wall heroes.
 
-const FONT_BODY: Font = preload("res://assets/fonts/NotoSansSC.ttf")
-const FONT_SERIF: Font = preload("res://assets/fonts/NotoSerifSC.ttf")
+const FONT_BODY: Font = preload("res://assets/fonts/HanmoHand.ttf")
+const FONT_SERIF: Font = preload("res://assets/fonts/HanmoHand.ttf")
 
 
 class SpriteCanvas extends Node2D:

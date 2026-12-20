@@ -519,7 +519,8 @@ GODOT="${GODOT_BIN:-godot}"   # 指向你的 Godot 4.8 可执行文件
 # 改动了波次/敌人/缩放数值时，重新生成曲线检查输入：
 python tools/gen_wave_spec.py    # 输出 tools/td_spec.json，可交给外部曲线检查脚本
 
-# 新增中文文本后重新子集化字体（会扫描 scripts/、content/、mods/）：
+# 新增中文文本后重新子集化字体（会扫描 scripts/、content/、mods/；
+# 需先将 CEF Fonts CJK 原字体放到 tools/font_sources/，详见 assets/fonts/NOTICE.md）：
 python tools/gen_assets.py
 
 # 只做内容/模组校验（无头 Godot 真实加载 ContentDB，输出 VALIDATE_JSON 行）：

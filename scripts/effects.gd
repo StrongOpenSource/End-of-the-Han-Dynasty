@@ -3,8 +3,8 @@ extends Node2D
 ## Lightweight pooled visual effects: floating numbers, sparks, rings, streaks, fire zones,
 ## falling boulders, wave banners. Updated with simulation time so speed-up and pause stay in sync.
 
-const FONT_BODY: Font = preload("res://assets/fonts/NotoSansSC.ttf")
-const FONT_SERIF: Font = preload("res://assets/fonts/NotoSerifSC.ttf")
+const FONT_BODY: Font = preload("res://assets/fonts/HanmoHand.ttf")
+const FONT_SERIF: Font = preload("res://assets/fonts/HanmoHand.ttf")
 
 var _time: float = 0.0
 var _texts: Array[Dictionary] = []

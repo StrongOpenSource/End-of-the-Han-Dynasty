@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://d0b20hmje645c"
-path="res://.godot/imported/NotoSansSC.ttf-53e7d2951cb723449d16fcecb813db38.fontdata"
+uid="uid://77gxufv2x0wj"
+path="res://.godot/imported/HanmoHand.ttf-62a749759a2153695a134d70fec8216f.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/NotoSansSC.ttf"
-dest_files=["res://.godot/imported/NotoSansSC.ttf-53e7d2951cb723449d16fcecb813db38.fontdata"]
+source_file="res://assets/fonts/HanmoHand.ttf"
+dest_files=["res://.godot/imported/HanmoHand.ttf-62a749759a2153695a134d70fec8216f.fontdata"]
 
 [params]
 

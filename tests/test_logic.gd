@@ -761,25 +761,20 @@ func _test_visuals() -> void:
 
 func _test_font_coverage() -> void:
 	# Guards against tofu: every CJK character shown by scripts/content/mods must exist in
-	# both subset fonts. Regenerate them with `python tools/gen_assets.py` after text edits.
-	var sans: Font = load("res://assets/fonts/NotoSansSC.ttf") as Font
-	var serif: Font = load("res://assets/fonts/NotoSerifSC.ttf") as Font
-	_ok(sans != null and serif != null, "subset fonts load")
+	# the subset font. Regenerate it with `python tools/gen_assets.py` after text edits.
+	var font: Font = load("res://assets/fonts/HanmoHand.ttf") as Font
+	_ok(font != null, "subset font loads")
 	var chars: Dictionary = {}
 	_collect_font_chars("res://scripts", ".gd", chars)
 	_collect_font_chars("res://scenes", ".tscn", chars)
 	_collect_font_chars("res://content", ".json", chars)
 	_collect_font_chars("res://mods", ".json", chars)
-	var missing_sans: Array[String] = []
-	var missing_serif: Array[String] = []
+	var missing: Array[String] = []
 	for code in chars.keys():
 		var c: int = int(code)
-		if sans != null and not sans.has_char(c):
-			missing_sans.append(String.chr(c))
-		if serif != null and not serif.has_char(c):
-			missing_serif.append(String.chr(c))
-	_ok(missing_sans.is_empty(), "sans subset covers all game text (missing: %s)" % "".join(missing_sans))
-	_ok(missing_serif.is_empty(), "serif subset covers all game text (missing: %s)" % "".join(missing_serif))
+		if font != null and not font.has_char(c):
+			missing.append(String.chr(c))
+	_ok(missing.is_empty(), "subset font covers all game text (missing: %s)" % "".join(missing))
 
 
 func _collect_font_chars(dir_path: String, ext: String, out_chars: Dictionary) -> void:
