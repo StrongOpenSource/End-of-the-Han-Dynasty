@@ -121,9 +121,18 @@ func _initialize() -> void:
 	_main._damage_castle(999999.0)
 	_eq(_main.game_state, "game_over", "game over reached")
 	await process_frame
-	await _click_control(hud._gameover_restart)
-	_eq(_main.game_state, "playing", "click 重整旗鼓 restarts")
-	_eq(_main.state.wave, 1, "restart resets wave")
+	await _click_control(hud._gameover_retry)
+	_eq(_main.game_state, "playing", "click retry resumes play")
+	_eq(_main.state.wave, 4, "retry resumes failed wave")
+	# Boss defeat: farm button returns to the previous normal wave.
+	_main.state.wave = 10
+	_main._damage_castle(999999.0)
+	_eq(_main.game_state, "game_over", "boss game over reached")
+	await process_frame
+	_ok(hud._gameover_farm.visible, "boss game over shows farm button")
+	await _click_control(hud._gameover_farm)
+	_eq(_main.game_state, "playing", "click farm resumes play")
+	_eq(_main.state.wave, 9, "farm returns to previous normal wave")
 	# Pause -> return to title, then click 新的征程 again.
 	await _click_control(hud._pause_button)
 	var pause_title: Button = _find_button(hud._pause_overlay, "返回标题")

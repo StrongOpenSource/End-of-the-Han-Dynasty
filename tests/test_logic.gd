@@ -360,6 +360,37 @@ func _test_modules() -> void:
 	_eq(stm.boss_for_wave("hulao", 9), "", "no boss on normal wave")
 	_ok(stm.hp_mult("hulao", 10) > 3.0 and stm.bounty_mult("hulao", 10) < stm.hp_mult("hulao", 10), "scaling multipliers")
 
+	# --- DefeatModule ---
+	var dm := DefeatModule.new(db, stm)
+	var p9: Dictionary = dm.plan("hulao", 9)
+	_eq(int(p9["retry_wave"]), 9, "normal defeat retries same wave")
+	_eq(bool(p9["is_boss"]), false, "wave 9 is not a boss wave")
+	_eq(int(p9["farm_wave"]), 0, "normal defeat has no farm wave")
+	var p10: Dictionary = dm.plan("hulao", 10)
+	_eq(bool(p10["is_boss"]), true, "wave 10 is a boss wave")
+	_eq(int(p10["retry_wave"]), 10, "boss defeat retries boss wave")
+	_eq(int(p10["farm_wave"]), 9, "boss defeat can farm previous normal wave")
+	_eq(int(dm.plan("hulao", 20)["farm_wave"]), 19, "wave 20 farm wave 19")
+	_eq(int(dm.plan("hulao", 1)["retry_wave"]), 1, "wave 1 retry clamps to 1")
+	_eq(dm.previous_normal_wave("hulao", 10), 9, "previous_normal_wave 10 -> 9")
+	_eq(dm.previous_normal_wave("hulao", 9), 8, "previous_normal_wave 9 -> 8")
+	_eq(dm.previous_normal_wave("hulao", 1), 0, "previous_normal_wave 1 -> 0")
+	var rs_d := RunState.new(db)
+	rs_d.gold = 500
+	rs_d.upgrades["archer_dmg"] = 3
+	rs_d.wave = 10
+	rs_d.take_damage(999999.0)
+	_eq(rs_d.castle_hp, 0.0, "wall destroyed before retry")
+	dm.prepare_retry(rs_d, 9)
+	_eq(rs_d.wave, 9, "prepare_retry sets target wave")
+	_ok(absf(rs_d.castle_hp - rs_d.wall_max_hp()) < 0.001, "prepare_retry restores full wall")
+	_eq(rs_d.gold, 500, "prepare_retry keeps gold")
+	_eq(rs_d.upgrade_level("archer_dmg"), 3, "prepare_retry keeps upgrades")
+	dm.prepare_retry(rs_d, 0)
+	_eq(rs_d.wave, 1, "prepare_retry clamps wave to 1")
+	dm.prepare_retry(null, 5)
+	_ok(true, "prepare_retry tolerates null state")
+
 	# --- NoticeModule ---
 	var titles: Array[Dictionary] = nm.title_notices()
 	_eq(titles.size(), 3, "3 title notices")

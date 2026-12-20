@@ -9,6 +9,7 @@ signal continue_requested
 signal quit_requested
 signal resume_requested
 signal restart_requested
+signal retry_wave_requested(wave: int)
 signal return_to_title_requested
 signal pause_requested
 signal speed_cycle_requested
@@ -94,9 +95,13 @@ var _pause_overlay: Control
 var _pause_resume: Button
 var _pause_mute: Button
 var _gameover_overlay: Control
+var _gameover_hint: Label
 var _gameover_stats: Label
 var _gameover_best: Label
-var _gameover_restart: Button
+var _gameover_retry: Button
+var _gameover_farm: Button
+var _retry_wave: int = 1
+var _farm_wave: int = 0
 
 var _toast_label: Label
 var _toast_tween: Tween
@@ -1132,10 +1137,10 @@ func _build_gameover_overlay() -> void:
 	title.add_theme_color_override("font_color", Color("#e0573f"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
-	var sub := _label("孤城陷落，然汉室未绝——重整旗鼓，再守一程", "SubtitleLabel")
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 18)
-	vbox.add_child(sub)
+	_gameover_hint = _label("孤城陷落，然汉室未绝——重整旗鼓，再守一程", "SubtitleLabel")
+	_gameover_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gameover_hint.add_theme_font_size_override("font_size", 18)
+	vbox.add_child(_gameover_hint)
 	_gameover_stats = _label("坚守至 第 1 波 · 斩敌 0", "GoldLabel")
 	_gameover_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_gameover_stats)
@@ -1145,11 +1150,17 @@ func _build_gameover_overlay() -> void:
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 6)
 	vbox.add_child(spacer)
-	_gameover_restart = _button("重整旗鼓", "TitleButton")
-	_gameover_restart.custom_minimum_size = Vector2(320, 56)
-	_gameover_restart.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_gameover_restart.pressed.connect(func() -> void: restart_requested.emit())
-	vbox.add_child(_gameover_restart)
+	_gameover_retry = _button("重整旗鼓", "TitleButton")
+	_gameover_retry.custom_minimum_size = Vector2(340, 56)
+	_gameover_retry.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_gameover_retry.pressed.connect(func() -> void: retry_wave_requested.emit(_retry_wave))
+	vbox.add_child(_gameover_retry)
+	_gameover_farm = _button("退回上一小关", "TitleButton")
+	_gameover_farm.custom_minimum_size = Vector2(340, 56)
+	_gameover_farm.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_gameover_farm.pressed.connect(func() -> void: retry_wave_requested.emit(_farm_wave))
+	_gameover_farm.visible = false
+	vbox.add_child(_gameover_farm)
 	var to_title := _button("返回标题", "TitleButton")
 	to_title.custom_minimum_size = Vector2(320, 56)
 	to_title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1241,13 +1252,25 @@ func hide_pause() -> void:
 	_pause_overlay.visible = false
 
 
-func show_game_over(wave_reached: int, kills: int, best_wave: int) -> void:
+func show_game_over(wave_reached: int, kills: int, best_wave: int, info: Dictionary = {}) -> void:
 	_screen = "game_over"
 	_pause_overlay.visible = false
 	_gameover_overlay.visible = true
+	_retry_wave = int(info.get("retry_wave", wave_reached))
+	_farm_wave = int(info.get("farm_wave", 0))
+	var is_boss: bool = bool(info.get("is_boss", false))
 	_gameover_stats.text = "坚守至 第 %d 波 · 斩敌 %d" % [wave_reached, kills]
 	_gameover_best.text = "最高守至 第 %d 波" % best_wave
-	call_deferred("_focus_control", _gameover_restart)
+	if is_boss:
+		_gameover_hint.text = "首领关失利——可再战首领，或退回上一小关积攒资源"
+		_gameover_retry.text = "再战首领 · 第 %d 波" % _retry_wave
+	else:
+		_gameover_hint.text = "小关失利——守城进度已保留，可自本关重新再战"
+		_gameover_retry.text = "重试第 %d 波" % _retry_wave
+	_gameover_farm.visible = is_boss and _farm_wave > 0
+	if _gameover_farm.visible:
+		_gameover_farm.text = "退回第 %d 波 · 刷取资源" % _farm_wave
+	call_deferred("_focus_control", _gameover_retry)
 
 
 func _focus_control(control: Control) -> void:

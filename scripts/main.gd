@@ -20,6 +20,7 @@ var heroes: HeroModule = null
 var skills: SkillModule = null
 var enemies_mod: EnemyModule = null
 var stages: StageModule = null
+var defeat: DefeatModule = null
 var notices: NoticeModule = null
 var events: EventEngine = null
 var runner: ActionRunner = null
@@ -117,6 +118,7 @@ func _init_modules() -> void:
 	skills = SkillModule.new(db, currencies)
 	enemies_mod = EnemyModule.new(db)
 	stages = StageModule.new(db, enemies_mod)
+	defeat = DefeatModule.new(db, stages)
 	notices = NoticeModule.new(db)
 	events = EventEngine.new(db, _on_event_actions)
 	runner = ActionRunner.new(self, db)
@@ -217,6 +219,7 @@ func _connect_hud() -> void:
 	hud.quit_requested.connect(quit_game)
 	hud.resume_requested.connect(resume_game)
 	hud.restart_requested.connect(start_new_game)
+	hud.retry_wave_requested.connect(retry_wave)
 	hud.return_to_title_requested.connect(return_to_title)
 	hud.pause_requested.connect(pause_game)
 	hud.speed_cycle_requested.connect(cycle_speed)
@@ -280,10 +283,6 @@ func save_current() -> void:
 		hud.toast("存档写入失败（错误 %d）" % err, Color("#ff8a6a"))
 
 
-func _save_meta_only() -> void:
-	SaveManager.save_atomic(SAVE_PATH, {"version": SaveManager.SAVE_VERSION, "best_wave": best_wave, "run": null})
-
-
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if game_state == "playing" or game_state == "paused":
@@ -330,6 +329,28 @@ func continue_game() -> void:
 	fx.add_banner("第 %d 波" % state.wave, "重整旗鼓 · 继续守城", Palette.GOLD, 1.8)
 	audio.play("horn", -8.0, 0.95)
 	emit_event("game_start", {"resumed": true, "stage": state.stage_id})
+
+
+func retry_wave(wave: int) -> void:
+	if state == null:
+		return
+	_clear_battlefield()
+	defeat.prepare_retry(state, wave)
+	_reset_runtime_for_run()
+	game_state = "playing"
+	wave_phase = "prep"
+	prep_timer = stages.prep_time(state.stage_id)
+	hud.bind_state(state)
+	hud.show_playing()
+	var target: int = state.wave
+	var is_boss: bool = stages.wave_is_boss(state.stage_id, target)
+	if is_boss:
+		fx.add_banner("第 %d 波 · 再战首领" % target, "重整旗鼓 · 守军已就位", Color("#f0705a"), 2.0)
+	else:
+		fx.add_banner("第 %d 波" % target, "重整旗鼓 · 自本关再战", Palette.GOLD, 2.0)
+	audio.play("horn", -8.0, 0.95)
+	save_current()
+	emit_event("game_start", {"resumed": true, "retry": true, "stage": state.stage_id, "wave": target})
 
 
 func return_to_title() -> void:
@@ -645,11 +666,13 @@ func _game_over() -> void:
 	if game_state == "game_over":
 		return
 	best_wave = maxi(best_wave, state.wave)
+	var info: Dictionary = defeat.plan(state.stage_id, state.wave)
+	defeat.prepare_retry(state, int(info["retry_wave"]))
 	game_state = "game_over"
-	_save_meta_only()
+	save_current()
 	audio.play("gameover", -3.0)
 	add_trauma(0.9)
-	hud.show_game_over(state.wave, state.kills, best_wave)
+	hud.show_game_over(state.wave, state.kills, best_wave, info)
 	emit_event("game_over", {"wave": state.wave, "kills": state.kills})
 
 

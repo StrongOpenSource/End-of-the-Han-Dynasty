@@ -370,17 +370,56 @@ func _test_save_continue_flow() -> void:
 
 
 func _test_game_over_and_restart() -> void:
+	# Normal wave defeat: progress is kept and the same wave can be retried.
 	_main.start_new_game()
+	_main.state.gold = 777
+	_main._on_upgrade_pressed("archer_dmg")
+	var gold_after_buy: int = _main.state.gold
 	_main.state.wave = 9
 	_main._damage_castle(999999.0)
 	_eq(_main.game_state, "game_over", "castle destroyed triggers game over")
-	_ok(_main.state.castle_hp <= 0.0, "castle hp zero")
-	_ok(_main.best_wave >= 8, "best wave updated on defeat (%d)" % _main.best_wave)
-	_main.start_new_game()
-	_eq(_main.game_state, "playing", "restart after game over")
-	_eq(_main.state.wave, 1, "restart resets wave")
-	_eq(_main.enemies.size(), 0, "restart clears enemies")
-	_ok(_main.state.castle_hp == _main.state.wall_max_hp(), "restart full wall hp")
+	_ok(_main.state.castle_hp > 0.0, "defeat restores wall for retry")
+	_ok(_main.best_wave >= 9, "best wave updated on defeat (%d)" % _main.best_wave)
+	_eq(_main.state.wave, 9, "defeat keeps failed wave")
+	_eq(_main.hud._gameover_retry.text, "重试第 9 波", "normal defeat retry button label")
+	_ok(not _main.hud._gameover_farm.visible, "normal defeat has no farm button")
+	var saved: Dictionary = SaveManager.load_save(SAVE_FILE)
+	_ok(saved.get("run") != null, "defeat save keeps the run")
+	_main.retry_wave(9)
+	_eq(_main.game_state, "playing", "retry resumes play")
+	_eq(_main.state.wave, 9, "retry starts at failed wave")
+	_eq(_main.state.upgrade_level("archer_dmg"), 1, "retry keeps upgrades")
+	_eq(_main.state.gold, gold_after_buy, "retry keeps gold")
+	_eq(_main.enemies.size(), 0, "retry clears enemies")
+	_ok(absf(_main.state.castle_hp - _main.state.wall_max_hp()) < 0.001, "retry full wall hp")
+	_eq(_main.wave_phase, "prep", "retry starts in prep")
+
+	# Boss wave defeat: retry the boss or retreat to the previous normal wave.
+	_main.state.wave = 10
+	_main._damage_castle(999999.0)
+	_eq(_main.game_state, "game_over", "boss wave defeat triggers game over")
+	_ok(_main.hud._gameover_farm.visible, "boss defeat shows farm button")
+	_eq(_main.hud._gameover_farm.text, "退回第 9 波 · 刷取资源", "farm button label")
+	_eq(_main.hud._gameover_retry.text, "再战首领 · 第 10 波", "boss retry button label")
+	_main.retry_wave(_main.hud._farm_wave)
+	_eq(_main.game_state, "playing", "farm choice resumes play")
+	_eq(_main.state.wave, 9, "farm choice returns to previous normal wave")
+	_ok(absf(_main.state.castle_hp - _main.state.wall_max_hp()) < 0.001, "farm choice full wall hp")
+	# Fail the boss again and retry the boss wave itself.
+	_main.state.wave = 10
+	_main._damage_castle(999999.0)
+	_main.retry_wave(_main.hud._retry_wave)
+	_eq(_main.state.wave, 10, "boss retry returns to boss wave")
+	_eq(_main.game_state, "playing", "boss retry resumes play")
+	# Defeat save survives return to title and continue.
+	_main._damage_castle(999999.0)
+	_eq(_main.game_state, "game_over", "second boss defeat")
+	_main.return_to_title()
+	_ok(_main.hud._title_continue.visible, "continue visible after defeat")
+	_main.continue_game()
+	_eq(_main.game_state, "playing", "continue after defeat resumes play")
+	_eq(_main.state.wave, 10, "continue after defeat resumes failed wave")
+	_ok(absf(_main.state.castle_hp - _main.state.wall_max_hp()) < 0.001, "continue after defeat full wall")
 
 
 func _test_example_mod() -> void:
