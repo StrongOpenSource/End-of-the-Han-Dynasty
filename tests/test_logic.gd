@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_mod_dependencies()
 	_test_validation_drops()
 	_test_visuals()
+	_test_font_coverage()
 	_test_events()
 	_test_run_state_purchases()
 	_test_run_state_roundtrip()
@@ -756,6 +757,49 @@ func _test_visuals() -> void:
 	_eq(fase.get("region", Rect2()), Rect2(12, 0, 12, 16), "Aseprite array frames resolve (fps 5)")
 	vvl.invalidate()
 	_ok(vvl.has_sprite("atlas_ok"), "invalidate() keeps library usable")
+
+
+func _test_font_coverage() -> void:
+	# Guards against tofu: every CJK character shown by scripts/content/mods must exist in
+	# both subset fonts. Regenerate them with `python tools/gen_assets.py` after text edits.
+	var sans: Font = load("res://assets/fonts/NotoSansSC.ttf") as Font
+	var serif: Font = load("res://assets/fonts/NotoSerifSC.ttf") as Font
+	_ok(sans != null and serif != null, "subset fonts load")
+	var chars: Dictionary = {}
+	_collect_font_chars("res://scripts", ".gd", chars)
+	_collect_font_chars("res://scenes", ".tscn", chars)
+	_collect_font_chars("res://content", ".json", chars)
+	_collect_font_chars("res://mods", ".json", chars)
+	var missing_sans: Array[String] = []
+	var missing_serif: Array[String] = []
+	for code in chars.keys():
+		var c: int = int(code)
+		if sans != null and not sans.has_char(c):
+			missing_sans.append(String.chr(c))
+		if serif != null and not serif.has_char(c):
+			missing_serif.append(String.chr(c))
+	_ok(missing_sans.is_empty(), "sans subset covers all game text (missing: %s)" % "".join(missing_sans))
+	_ok(missing_serif.is_empty(), "serif subset covers all game text (missing: %s)" % "".join(missing_serif))
+
+
+func _collect_font_chars(dir_path: String, ext: String, out_chars: Dictionary) -> void:
+	var da: DirAccess = DirAccess.open(dir_path)
+	if da == null:
+		return
+	da.list_dir_begin()
+	var file_name: String = da.get_next()
+	while file_name != "":
+		if da.current_is_dir():
+			if not file_name.begins_with("."):
+				_collect_font_chars(dir_path.path_join(file_name), ext, out_chars)
+		elif file_name.ends_with(ext):
+			var text: String = FileAccess.get_file_as_string(dir_path.path_join(file_name))
+			for i in text.length():
+				var code: int = text.unicode_at(i)
+				if code >= 128:
+					out_chars[code] = true
+		file_name = da.get_next()
+	da.list_dir_end()
 
 
 func _test_events() -> void:
