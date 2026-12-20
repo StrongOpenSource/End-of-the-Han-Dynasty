@@ -52,8 +52,6 @@ python tools/serve_web.py
 
 Windows 下也可以直接双击 `tools/预览网页版.bat`。浏览器打开 http://127.0.0.1:8080/ 即可试玩。手机与电脑处于同一局域网时，可运行 `python tools/serve_web.py --host 0.0.0.0`，再访问终端打印的局域网地址。`build/web/` 是完整的静态站点，可直接部署到任意静态托管平台。
 
-项目内置 GitHub Actions 工作流 `.github/workflows/web-demo.yml`：推送到 `main` 分支后，会自动导出并发布到 GitHub Pages。首次使用时，需要在仓库 `Settings → Pages` 中将 `Source` 设为 `GitHub Actions`；此后每次推送游戏内容、脚本或资源变更，试玩地址都会自动更新。
-
 ## 操作与玩法
 
 - 底栏卡牌用于切换「城防强化」与「招贤纳士」。
