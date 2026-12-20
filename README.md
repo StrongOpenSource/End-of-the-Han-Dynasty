@@ -95,7 +95,7 @@ Windows 下也可以直接双击 `tools/预览网页版.bat`。浏览器打开 h
 
 ## 数值与平衡
 
-全部数值均位于 `content/` 目录。运行 `python tools/gen_wave_spec.py` 会使用与游戏相同的波次算法生成 `tools/td_spec.json`，可用于曲线检查。当前配置下，前 30 波压力约为 0.74，第 30 波首领约为 0.99，需要玩家将计策保留给首领。
+全部数值均位于 `content/` 目录。运行 `python tools/gen_wave_spec.py` 会使用与游戏相同的波次算法生成 `tools/td_spec.json`，可用于曲线检查。
 
 ## 测试与校验
 
