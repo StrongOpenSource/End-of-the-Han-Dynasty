@@ -1,1 +1,218 @@
-[]
+[
+  {
+    "id": "huangjin",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/enemies/monk.png",
+    "frame": {
+      "w": 260,
+      "h": 226
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 2.56
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 6.4
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 9.6
+      }
+    },
+    "anchor": [
+      0.819,
+      0.942
+    ],
+    "offset": [
+      0,
+      0
+    ],
+    "scale": 0.38,
+    "filter": "mipmap"
+  },
+  {
+    "id": "liukou",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/enemies/rogue.png",
+    "frame": {
+      "w": 260,
+      "h": 226
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 2.56
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 6.4
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 10.7
+      }
+    },
+    "anchor": [
+      0.819,
+      0.942
+    ],
+    "offset": [
+      0,
+      0
+    ],
+    "scale": 0.38,
+    "filter": "mipmap"
+  },
+  {
+    "id": "lishi",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/enemies/warrior.png",
+    "frame": {
+      "w": 260,
+      "h": 226
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 2.56
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 6.4
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 9.6
+      }
+    },
+    "anchor": [
+      0.819,
+      0.942
+    ],
+    "offset": [
+      0,
+      0
+    ],
+    "scale": 0.38,
+    "filter": "mipmap"
+  },
+  {
+    "id": "tieqi",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/enemies/ranger.png",
+    "frame": {
+      "w": 260,
+      "h": 226
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 2.56
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 6.4
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 12.7
+      }
+    },
+    "anchor": [
+      0.819,
+      0.942
+    ],
+    "offset": [
+      0,
+      0
+    ],
+    "scale": 0.38,
+    "filter": "mipmap"
+  },
+  {
+    "id": "dunbing",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/enemies/cleric.png",
+    "frame": {
+      "w": 260,
+      "h": 226
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 2.56
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 6.4
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 10.7
+      }
+    },
+    "anchor": [
+      0.819,
+      0.942
+    ],
+    "offset": [
+      0,
+      0
+    ],
+    "scale": 0.38,
+    "filter": "mipmap"
+  },
+  {
+    "id": "daoshi",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/enemies/wizard.png",
+    "frame": {
+      "w": 260,
+      "h": 226
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 2.56
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 6.4
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 10.7
+      }
+    },
+    "anchor": [
+      0.819,
+      0.942
+    ],
+    "offset": [
+      0,
+      0
+    ],
+    "scale": 0.38,
+    "filter": "mipmap"
+  }
+]

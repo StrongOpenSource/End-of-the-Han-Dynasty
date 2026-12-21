@@ -195,6 +195,8 @@ func _draw() -> void:
 
 
 func _draw_sprite_visual(s: float, bob: float, lunge: float) -> void:
+	# Ground shadow under the sprite so the character does not look like it is floating.
+	_ellipse(Vector2(0, 2), 18.0 * s, 5.0 * s, Color(0, 0, 0, 0.32))
 	var anim: String = "idle"
 	if attack_anim > 0.0:
 		anim = "attack"

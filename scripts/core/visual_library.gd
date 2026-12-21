@@ -19,7 +19,7 @@ extends RefCounted
 ##   anchor : [x, y] normalised point of the frame placed on the node origin (default [0.5, 1.0] = feet)
 ##   offset : [x, y] extra pixel offset applied to the anchor point (default [0, 0])
 ##   scale  : number or [sx, sy] (default 1)
-##   filter : "linear" (default) or "nearest" (pixel art)
+##   filter : "linear" (default), "mipmap" (downscaled renders) or "nearest" (pixel art)
 ##
 ## Nodes ask `has_sprite(visual_id)` and then `frame_for(visual_id, anim, time)`; when a visual has
 ## no sprite record (or the texture is missing) the existing procedural `_draw()` vector art is used
@@ -55,7 +55,13 @@ func filter_of(visual_id: String) -> int:
 	var def: Dictionary = _resolve(visual_id)
 	if def.is_empty():
 		return CanvasItem.TEXTURE_FILTER_LINEAR
-	return CanvasItem.TEXTURE_FILTER_NEAREST if String(def.get("filter", "linear")) == "nearest" else CanvasItem.TEXTURE_FILTER_LINEAR
+	match String(def.get("filter", "linear")):
+		"nearest":
+			return CanvasItem.TEXTURE_FILTER_NEAREST
+		"mipmap":
+			return CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_:
+			return CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 func anim_names(visual_id: String) -> Array:

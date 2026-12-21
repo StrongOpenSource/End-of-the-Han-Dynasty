@@ -17,3 +17,6 @@ build/
 
 # 字体源文件（体积较大，仅在本地重新生成子集时使用）
 tools/font_sources/
+
+# 敌人贴图的 3D 源模型与渲染帧（体积较大，仅在本地重新生成序列帧时使用）
+tools/quaternius_rpg/

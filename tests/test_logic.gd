@@ -659,12 +659,20 @@ func _test_validation_drops() -> void:
 
 
 func _test_visuals() -> void:
-	# --- Base pack ships no sprite records: every visual keeps the procedural vector art ---
+	# --- Base pack ships sprite sheets for the six regular enemies; bosses keep vector art ---
 	var base_db: ContentDB = ContentDB.shared()
-	_eq(base_db.visual_order.size(), 0, "base pack defines no visuals")
+	_eq(base_db.visual_order.size(), 6, "base pack defines 6 enemy visuals")
 	var base_vl := VisualLibrary.new(base_db)
-	_ok(not base_vl.has_sprite("huangjin"), "base huangjin has no sprite")
-	_ok(base_vl.frame_for("huangjin", "walk", 0.0).is_empty(), "frame_for returns {} without a sprite record")
+	_ok(base_vl.has_sprite("huangjin"), "base huangjin uses a sprite sheet")
+	_ok(not base_vl.has_sprite("zhang_jiao"), "boss without a visual record stays vector")
+	_ok(base_vl.frame_for("zhang_jiao", "walk", 0.0).is_empty(), "frame_for returns {} without a sprite record")
+	for enemy_id in ["huangjin", "liukou", "lishi", "tieqi", "dunbing", "daoshi"]:
+		_ok(base_vl.has_sprite(enemy_id), "%s visual resolves" % enemy_id)
+		_eq(base_vl.anim_names(enemy_id).size(), 3, "%s has idle/walk/attack" % enemy_id)
+		_eq(base_vl.filter_of(enemy_id), CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "%s uses mipmap filter" % enemy_id)
+		var ff: Dictionary = base_vl.frame_for(enemy_id, "walk", 0.0)
+		_ok(not ff.is_empty(), "%s walk frame resolves" % enemy_id)
+		_eq(ff.get("frame_size", Vector2.ZERO), Vector2(260, 226), "%s frame size" % enemy_id)
 
 	# --- Example mod ships a 2x2 sheet sprite for taishi_ci ---
 	var mods: Array[Dictionary] = ModLoader.scan()
@@ -675,7 +683,7 @@ func _test_visuals() -> void:
 	_eq(String(ex_db.visual_def("taishi_ci").get("kind", "")), "sheet", "taishi_ci visual kind")
 	var vl := VisualLibrary.new(ex_db)
 	_ok(vl.has_sprite("taishi_ci"), "VisualLibrary resolves taishi_ci sprite")
-	_ok(not vl.has_sprite("huangjin"), "enemies without a visual record stay vector")
+	_ok(not vl.has_sprite("zhang_jiao"), "enemies without a visual record stay vector")
 	_eq(vl.anim_names("taishi_ci").size(), 2, "taishi_ci has 2 anims")
 	var f0: Dictionary = vl.frame_for("taishi_ci", "idle", 0.0)
 	_ok(not f0.is_empty(), "taishi_ci idle frame resolves")
