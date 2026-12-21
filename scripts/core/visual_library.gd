@@ -24,7 +24,8 @@ extends RefCounted
 ## Nodes ask `has_sprite(visual_id)` and then `frame_for(visual_id, anim, time)`; when a visual has
 ## no sprite record (or the texture is missing) the existing procedural `_draw()` vector art is used
 ## unchanged. Animation names understood by the game: "idle", "walk", "attack", "down" — missing
-## names fall back (attack -> walk -> idle, walk -> idle, down -> idle).
+## names fall back (attack -> walk -> idle, walk -> idle, down -> idle). "down" is non-looping: it
+## clamps to its last frame. `anim_duration()` reports an animation's playback length in seconds.
 
 const KINDS: Array[String] = ["single", "sheet", "atlas"]
 const ANIM_FALLBACK: Dictionary = {
@@ -71,6 +72,23 @@ func anim_names(visual_id: String) -> Array:
 	return (def["anims"] as Dictionary).keys()
 
 
+## Playback length in seconds of an explicitly defined animation (0 when the visual has no such
+## animation or no usable frames). Used by sprite-driven actors to time attack / death states.
+func anim_duration(visual_id: String, anim: String) -> float:
+	var def: Dictionary = _resolve(visual_id)
+	if def.is_empty():
+		return 0.0
+	var anims: Dictionary = def["anims"]
+	if not anims.has(anim):
+		return 0.0
+	var a: Dictionary = anims[anim]
+	var regs: Array = a["regions"]
+	var fps: float = float(a.get("fps", 1.0))
+	if regs.is_empty() or fps <= 0.0:
+		return 0.0
+	return float(regs.size()) / fps
+
+
 ## Picks the frame to draw for `anim` at `time` (seconds, looping).
 ## Returns {} when the visual has no usable sprite definition.
 func frame_for(visual_id: String, anim: String, time: float) -> Dictionary:
@@ -91,9 +109,14 @@ func frame_for(visual_id: String, anim: String, time: float) -> Dictionary:
 	var fps: float = float(a.get("fps", 1.0))
 	var idx: int = 0
 	if regs.size() > 1 and fps > 0.0:
-		idx = int(floor(time * fps)) % regs.size()
-		if idx < 0:
-			idx += regs.size()
+		var raw_idx: int = int(floor(time * fps))
+		if anim == "down":
+			# Death animations hold their final frame instead of looping back to the start.
+			idx = clampi(raw_idx, 0, regs.size() - 1)
+		else:
+			idx = raw_idx % regs.size()
+			if idx < 0:
+				idx += regs.size()
 	var region: Rect2 = regs[idx]
 	return {
 		"texture": def["texture"],

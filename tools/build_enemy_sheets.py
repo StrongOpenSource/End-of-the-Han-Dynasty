@@ -2,9 +2,10 @@
 
 Input : tools/quaternius_rpg/frames/<char>_<anim>_<i>.png (320x320, rendered by
         tools/render_enemy_sprites.gd)
-Output: assets/sprites/enemies/<char>.png — 3 rows (idle / walk / attack) x 8 columns,
-        each cell cropped to the shared world rectangle (260x226) so every character keeps
-        the same scale and foot baseline.
+Output: assets/sprites/enemies/<char>.png — 4 rows (idle / walk / attack / down) x 8 columns,
+        each cell cropped to the shared world rectangle and scaled to 260x160 so every
+        character keeps the same scale and foot baseline (extra room on the right for the
+        fall-back death animation).
 """
 from __future__ import annotations
 
@@ -18,20 +19,21 @@ FRAMES = ROOT / "tools" / "quaternius_rpg" / "frames"
 OUT_DIR = ROOT / "assets" / "sprites" / "enemies"
 
 CHARS = ["cleric", "monk", "ranger", "rogue", "warrior", "wizard"]
-ANIMS = ["idle", "walk", "attack"]
+ANIMS = ["idle", "walk", "attack", "down"]
 COLS = 8
-# Shared crop in the 320x320 render: camera centre (-0.8, 1.5), ortho size 4.8.
-# World x [-3.2, 0.7], y [-0.2, 3.2]; feet centre sits at x=-0.6, y=0.
-CROP = (0, 47, 260, 273)  # left, top, right, bottom -> 260 x 226
-CELL_W = CROP[2] - CROP[0]
-CELL_H = CROP[3] - CROP[1]
-ANCHOR = [round((213.0 - CROP[0]) / CELL_W, 3), round((260.0 - CROP[1]) / CELL_H, 3)]
+# Shared crop in the 448x448 render: camera centre (-0.5, 1.5), ortho size 6.4 (70 px/m).
+# World x [-3.0, 2.7], y [-0.35, 3.15]; feet centre sits at x=-0.6, y=0.
+CROP = (49, 108, 448, 354)  # left, top, right, bottom -> 399 x 246
+CELL_W = 260
+CELL_H = 160
+ANCHOR = [round(168.0 / 399.0, 3), round(221.0 / 246.0, 3)]
 
 # Per-animation playback speed (frames per second): full cycle over 8 sampled frames.
 ANIM_FPS = {
     "idle": 2.56,
     "walk": 6.4,
     "attack": {"cleric": 10.7, "monk": 9.6, "ranger": 12.7, "rogue": 10.7, "warrior": 9.6, "wizard": 10.7},
+    "down": 6.84,
 }
 
 
@@ -53,7 +55,7 @@ def main() -> None:
             for col in range(COLS):
                 src = FRAMES / f"{ch}_{anim}_{col}.png"
                 im = Image.open(src).convert("RGBA")
-                cell = _brighten(im.crop(CROP))
+                cell = _brighten(im.crop(CROP)).resize((CELL_W, CELL_H), Image.LANCZOS)
                 sheet.paste(cell, (col * CELL_W, row * CELL_H))
         out = OUT_DIR / f"{ch}.png"
         sheet.save(out, optimize=True)

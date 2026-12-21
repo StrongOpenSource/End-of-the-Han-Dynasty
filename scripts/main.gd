@@ -1120,7 +1120,7 @@ func _update_enemies(dt: float) -> void:
 			e.atk_timer -= dt
 			if e.atk_timer <= 0.0:
 				e.atk_timer = e.atk_interval
-				e.attack_anim = 0.25
+				e.start_attack()
 				if hero_alive:
 					_damage_hero(e.dmg)
 					audio.play("hit", -18.0, _rng.randf_range(0.85, 1.05))

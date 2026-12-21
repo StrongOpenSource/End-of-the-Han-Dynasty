@@ -668,11 +668,17 @@ func _test_visuals() -> void:
 	_ok(base_vl.frame_for("zhang_jiao", "walk", 0.0).is_empty(), "frame_for returns {} without a sprite record")
 	for enemy_id in ["huangjin", "liukou", "lishi", "tieqi", "dunbing", "daoshi"]:
 		_ok(base_vl.has_sprite(enemy_id), "%s visual resolves" % enemy_id)
-		_eq(base_vl.anim_names(enemy_id).size(), 3, "%s has idle/walk/attack" % enemy_id)
+		_eq(base_vl.anim_names(enemy_id).size(), 4, "%s has idle/walk/attack/down" % enemy_id)
 		_eq(base_vl.filter_of(enemy_id), CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "%s uses mipmap filter" % enemy_id)
 		var ff: Dictionary = base_vl.frame_for(enemy_id, "walk", 0.0)
 		_ok(not ff.is_empty(), "%s walk frame resolves" % enemy_id)
-		_eq(ff.get("frame_size", Vector2.ZERO), Vector2(260, 226), "%s frame size" % enemy_id)
+		_eq(ff.get("frame_size", Vector2.ZERO), Vector2(260, 160), "%s frame size" % enemy_id)
+		_ok(base_vl.anim_duration(enemy_id, "attack") > 0.3, "%s attack duration" % enemy_id)
+		_ok(base_vl.anim_duration(enemy_id, "down") > 0.5, "%s down duration" % enemy_id)
+		_eq(base_vl.anim_duration(enemy_id, "missing"), 0.0, "%s missing anim duration is 0" % enemy_id)
+		var fd: Dictionary = base_vl.frame_for(enemy_id, "down", 99.0)
+		_eq(String(fd.get("anim", "")), "down", "%s down anim chosen" % enemy_id)
+		_eq(fd.get("frame", -1), 7, "%s down anim holds its last frame" % enemy_id)
 
 	# --- Example mod ships a 2x2 sheet sprite for taishi_ci ---
 	var mods: Array[Dictionary] = ModLoader.scan()

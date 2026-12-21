@@ -13,8 +13,8 @@ const CHARS: Dictionary = {
 	"warrior": {"file": "Warrior.gltf", "attack": "Sword_Attack"},
 	"wizard": {"file": "Wizard.gltf", "attack": "Staff_Attack"},
 }
-const FRAME_W := 320
-const FRAME_H := 320
+const FRAME_W := 448
+const FRAME_H := 448
 const FRAMES := 8
 const OUT_DIR := "res://tools/quaternius_rpg/frames"
 
@@ -63,8 +63,8 @@ func _setup_viewport() -> void:
 
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 4.8
-	cam.look_at_from_position(Vector3(3.5, 1.5, 0.0), Vector3(-0.8, 1.5, 0.0), Vector3.UP)
+	cam.size = 6.4
+	cam.look_at_from_position(Vector3(3.5, 1.5, 0.0), Vector3(-0.5, 1.5, 0.0), Vector3.UP)
 	_vp.add_child(cam)
 	cam.current = true
 
@@ -92,6 +92,7 @@ func _render_character(key: String, info: Dictionary) -> bool:
 		"idle": "Idle",
 		"walk": "Walk",
 		"attack": String(info["attack"]),
+		"down": "Death",
 	}
 	for anim_key in tracks.keys():
 		var anim_name: String = String(tracks[anim_key])

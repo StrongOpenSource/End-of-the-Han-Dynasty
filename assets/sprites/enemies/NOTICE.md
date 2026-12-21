@@ -1,7 +1,7 @@
 # 敌人贴图说明
 
 `assets/sprites/enemies/` 下的六张序列帧（`cleric`、`monk`、`ranger`、`rogue`、`warrior`、`wizard`）
-由 **Quaternius RPG Characters** 资源包中的 3D 模型预渲染生成，每个角色包含待机、行走与攻击三组动作。
+由 **Quaternius RPG Characters** 资源包中的 3D 模型预渲染生成，每个角色包含待机、行走、攻击与倒地死亡四组动作。
 
 - 资源包：Quaternius · RPG Characters（Nov 2020）
 - 作者：Quaternius（<https://quaternius.com>）

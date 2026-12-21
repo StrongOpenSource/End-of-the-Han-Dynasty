@@ -109,7 +109,7 @@ GODOT="${GODOT_BIN:-godot}"
 "$GODOT" --headless --path . --script res://tools/validate_content.gd
 ```
 
-当前测试结果：`test_logic.gd` 3843 项、`test_game.gd` 202 项、`test_ui_input.gd` 61 项全部通过，内容校验 0 error / 0 warning。`test_logic.gd` 同时检查字体子集是否覆盖全部界面文案。需要重新生成截图时，可运行 `tests/capture.gd`。测试会自动备份并恢复存档与模组状态。
+当前测试结果：`test_logic.gd` 3873 项、`test_game.gd` 213 项、`test_ui_input.gd` 61 项全部通过，内容校验 0 error / 0 warning。`test_logic.gd` 同时检查字体子集是否覆盖全部界面文案。需要重新生成截图时，可运行 `tests/capture.gd`。测试会自动备份并恢复存档与模组状态。
 
 ## 目录结构
 

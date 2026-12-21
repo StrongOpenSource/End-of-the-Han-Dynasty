@@ -36,6 +36,12 @@ var heal_range: float = 0.0
 var alive: bool = true
 var flash_timer: float = 0.0
 var attack_anim: float = 0.0
+var attack_time: float = 0.0
+var attack_visual_left: float = 0.0
+var attack_visual_duration: float = 0.0
+var dying: bool = false
+var death_time: float = 0.0
+var death_duration: float = 0.0
 var walk_time: float = 0.0
 var moving: bool = true
 
@@ -52,6 +58,8 @@ func setup(stats: Dictionary, lane_offset_px: float, visuals: VisualLibrary = nu
 	_visuals = visuals
 	if _visuals != null and _visuals.has_sprite(visual):
 		texture_filter = _visuals.filter_of(visual)
+		attack_visual_duration = _visuals.anim_duration(visual, "attack")
+		death_duration = _visuals.anim_duration(visual, "down")
 	display_name = String(stats["name"])
 	is_boss = bool(stats["is_boss"])
 	max_hp = float(stats["max_hp"])
@@ -117,6 +125,16 @@ func heal(amount: float) -> void:
 	queue_redraw()
 
 
+## Starts the short melee lunge plus the sprite attack animation (when the visual has one).
+func start_attack() -> void:
+	if not alive:
+		return
+	attack_anim = 0.25
+	attack_time = 0.0
+	attack_visual_left = attack_visual_duration
+	queue_redraw()
+
+
 func tick_visual(dt: float, is_moving: bool) -> void:
 	walk_time += dt
 	moving = is_moving
@@ -127,18 +145,64 @@ func tick_visual(dt: float, is_moving: bool) -> void:
 		modulate = Color.WHITE
 	if attack_anim > 0.0:
 		attack_anim = maxf(0.0, attack_anim - dt)
-	if stun_timer > 0.0 or burn_time > 0.0 or attack_anim > 0.0:
+	if attack_visual_left > 0.0:
+		attack_time += dt
+		attack_visual_left = maxf(0.0, attack_visual_left - dt)
+	if _uses_sprite():
+		# Sprite actors must redraw every tick so idle / walk / attack frames advance.
+		queue_redraw()
+	elif stun_timer > 0.0 or burn_time > 0.0 or attack_anim > 0.0:
 		queue_redraw()
 
 
 func start_death() -> void:
 	alive = false
 	z_index = 1
+	if _uses_sprite() and death_duration > 0.0:
+		dying = true
+		death_time = 0.0
+		queue_redraw()
+		var tw: Tween = create_tween()
+		tw.tween_method(_set_death_time, 0.0, death_duration, death_duration)
+		tw.tween_interval(0.25)
+		tw.tween_property(self, "modulate:a", 0.0, 0.2)
+		tw.tween_callback(queue_free)
+		return
 	var tw: Tween = create_tween().set_parallel(true)
 	tw.tween_property(self, "modulate", Color(0.7, 0.55, 0.5, 0.0), 0.28)
 	tw.tween_property(self, "scale", Vector2(1.15, 0.7), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(self, "rotation", 0.35, 0.28)
 	tw.chain().tween_callback(queue_free)
+
+
+func _set_death_time(t: float) -> void:
+	death_time = t
+	queue_redraw()
+
+
+func _uses_sprite() -> bool:
+	return _visuals != null and _visuals.has_sprite(visual)
+
+
+## Current sprite animation: down > attack > walk > idle.
+func sprite_anim() -> String:
+	if dying:
+		return "down"
+	if attack_visual_left > 0.0 or attack_anim > 0.0:
+		return "attack"
+	if moving and stun_timer <= 0.0:
+		return "walk"
+	return "idle"
+
+
+func _sprite_time(anim: String) -> float:
+	match anim:
+		"down":
+			return death_time
+		"attack":
+			return attack_time
+		_:
+			return walk_time
 
 
 # =====================================================================
@@ -154,10 +218,11 @@ func _draw() -> void:
 	if attack_anim > 0.0:
 		lunge = -9.0 * sin(attack_anim / 0.25 * PI) * s
 	# A visuals.json record with this id replaces the vector figure with a sprite (single / sheet / atlas).
-	if _visuals != null and _visuals.has_sprite(visual):
+	if _uses_sprite():
 		_draw_sprite_visual(s, bob, lunge)
-		_draw_status(s)
-		_draw_health_bar(s)
+		if not dying:
+			_draw_status(s)
+			_draw_health_bar(s)
 		return
 	draw_set_transform(Vector2(0.0, bob), 0.0, Vector2.ONE)
 	# "visual" chooses the hand-drawn figure; mod enemies can reuse any existing visual or omit
@@ -196,17 +261,15 @@ func _draw() -> void:
 
 func _draw_sprite_visual(s: float, bob: float, lunge: float) -> void:
 	# Ground shadow under the sprite so the character does not look like it is floating.
-	_ellipse(Vector2(0, 2), 18.0 * s, 5.0 * s, Color(0, 0, 0, 0.32))
-	var anim: String = "idle"
-	if attack_anim > 0.0:
-		anim = "attack"
-	elif moving and stun_timer <= 0.0:
-		anim = "walk"
-	var frame: Dictionary = _visuals.frame_for(visual, anim, walk_time)
+	if not dying:
+		_ellipse(Vector2(0, 2), 18.0 * s, 5.0 * s, Color(0, 0, 0, 0.32))
+	var anim: String = sprite_anim()
+	var frame: Dictionary = _visuals.frame_for(visual, anim, _sprite_time(anim))
 	if frame.is_empty():
 		return
-	draw_set_transform(Vector2(0.0, bob), 0.0, Vector2.ONE)
-	draw_texture_rect_region(frame["texture"], VisualLibrary.dest_rect(frame, Vector2(lunge, 0.0), s), frame["region"])
+	var offset := Vector2.ZERO if dying else Vector2(lunge, bob)
+	draw_set_transform(offset, 0.0, Vector2.ONE)
+	draw_texture_rect_region(frame["texture"], VisualLibrary.dest_rect(frame, Vector2.ZERO, s), frame["region"])
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

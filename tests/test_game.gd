@@ -39,6 +39,7 @@ func _initialize() -> void:
 
 	_test_title_state()
 	_test_manual_battle()
+	_test_enemy_sprite_animations()
 	_test_hud_and_controls()
 	_test_pause_speed_mute()
 	_test_early_call_and_skills()
@@ -155,6 +156,50 @@ func _test_manual_battle() -> void:
 	for p in _main.projectiles:
 		_ok(is_instance_valid(p), "projectile instance valid")
 	_ok(_main.state.run_time > 0.0, "run_time advances")
+
+
+func _test_enemy_sprite_animations() -> void:
+	_main.start_new_game()
+	_main._spawn_enemy("huangjin")
+	var e: Enemy = _main.enemies.back()
+	_ok(e != null and e._uses_sprite(), "huangjin uses sprite visual")
+	_ok(e.attack_visual_duration > 0.3, "sprite attack animation has duration")
+	_ok(e.death_duration > 0.5, "sprite death animation has duration")
+	# Walk frames advance while moving and the node keeps redrawing.
+	e.tick_visual(0.1, true)
+	_eq(e.sprite_anim(), "walk", "moving enemy plays walk")
+	var f_a: Dictionary = _main.visuals.frame_for(e.visual, "walk", 0.0)
+	var f_b: Dictionary = _main.visuals.frame_for(e.visual, "walk", 0.5)
+	_ok(f_a.get("frame", 0) != f_b.get("frame", 0), "walk frames advance over time")
+	# Attack starts from frame 0 and lasts the full clip, then returns to idle.
+	e.start_attack()
+	_eq(e.sprite_anim(), "attack", "start_attack plays attack")
+	_ok(e.attack_visual_left > 0.3, "attack visual timer armed")
+	_ok(is_equal_approx(e.attack_time, 0.0), "attack animation starts at t=0")
+	e.tick_visual(0.2, false)
+	_eq(e.sprite_anim(), "attack", "attack still playing mid-clip")
+	_ok(e.attack_time > 0.1, "attack time advances")
+	e.tick_visual(1.5, false)
+	_eq(e.sprite_anim(), "idle", "attack returns to idle after clip")
+	# Stun stops the walk animation.
+	e.tick_visual(0.05, true)
+	_eq(e.sprite_anim(), "walk", "walking again")
+	e.apply_stun(1.0)
+	e.tick_visual(0.05, true)
+	_eq(e.sprite_anim(), "idle", "stunned enemy shows idle")
+	# Death plays the down clip and stops the walk/attack state.
+	e.start_death()
+	_eq(e.sprite_anim(), "down", "start_death plays down")
+	_ok(e.dying, "dying flag set")
+	_ok(not e.alive, "dead flag set")
+	e._set_death_time(0.4)
+	_eq(e.death_time, 0.4, "death timer driven by tween")
+	_main.enemies.clear()
+	# Vector enemies (boss) keep the old tween death path.
+	_main._spawn_enemy("zhang_jiao")
+	var boss: Enemy = _main.enemies.back()
+	_ok(not boss._uses_sprite(), "boss stays vector")
+	_main.enemies.clear()
 
 
 func _test_hud_and_controls() -> void:
