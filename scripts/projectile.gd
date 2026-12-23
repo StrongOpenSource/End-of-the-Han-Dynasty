@@ -12,6 +12,8 @@ var age: float = 0.0
 var damage: float = 0.0
 var pierce: float = 0.0
 var crit: bool = false
+## Damage source tag passed to main._damage_enemy ("archer" / "ability" / "minion").
+var source: String = "archer"
 var radius: float = 0.0
 var burn_dps: float = 0.0
 var burn_time: float = 0.0
@@ -25,7 +27,7 @@ var _last_dir: Vector2 = Vector2.RIGHT
 var _spin: float = 0.0
 
 
-func setup_arrow(from: Vector2, enemy: Enemy, dmg: float, pierce_amount: float, is_crit: bool) -> void:
+func setup_arrow(from: Vector2, enemy: Enemy, dmg: float, pierce_amount: float, is_crit: bool, source_name: String = "archer") -> void:
 	kind = "arrow"
 	position = from
 	start = from
@@ -33,6 +35,7 @@ func setup_arrow(from: Vector2, enemy: Enemy, dmg: float, pierce_amount: float, 
 	damage = dmg
 	pierce = pierce_amount
 	crit = is_crit
+	source = source_name
 	speed = 1150.0 if not is_crit else 1350.0
 	done = false
 	lost = false

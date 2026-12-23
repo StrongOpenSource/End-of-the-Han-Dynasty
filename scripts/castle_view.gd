@@ -27,7 +27,10 @@ class PainterLayer extends Node2D:
 
 
 var archer_fire: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+## hero_id -> level for every recruited hero (0 / missing = not recruited).
 var wall_heroes: Dictionary = {}
+## Slot index -> hero_id ("" = vacant slot). Mirrors RunState.garrison.
+var garrison: Array = []
 var hit_flash: float = 0.0
 var hp_ratio: float = 1.0
 var drum_active: bool = false
@@ -68,6 +71,18 @@ func set_wall_hero(hero_id: String, level: int) -> void:
 	queue_redraw()
 
 
+## Replaces the slot -> hero assignment drawn on the wall (array of hero ids / "").
+func set_garrison(slots: Array) -> void:
+	garrison = slots.duplicate()
+	queue_redraw()
+
+
+func clear_heroes() -> void:
+	wall_heroes.clear()
+	garrison.clear()
+	queue_redraw()
+
+
 func trigger_archer(index: int) -> void:
 	if index >= 0 and index < archer_fire.size():
 		archer_fire[index] = 0.16
@@ -95,14 +110,45 @@ func archer_bow_pos(index: int) -> Vector2:
 	return spot + Vector2(12.0, -30.0)
 
 
+func wall_hero_pos_at(slot: int) -> Vector2:
+	if db == null or db.wall_hero_spots.is_empty():
+		return Vector2(160.0, 300.0)
+	var idx: int = clampi(slot, 0, db.wall_hero_spots.size() - 1)
+	var spot: Vector2 = db.wall_hero_spots[idx]
+	return spot + Vector2(0.0, -34.0)
+
+
 func wall_hero_pos(hero_id: String) -> Vector2:
 	if db == null:
 		return Vector2(160.0, 300.0)
+	var slot: int = garrison.find(hero_id)
+	if slot >= 0 and slot < db.wall_hero_spots.size():
+		return wall_hero_pos_at(slot)
+	# Not garrisoned (or legacy callers): fall back to the hero's order index.
 	var idx: int = db.hero_order.find(hero_id)
 	if idx < 0 or idx >= db.wall_hero_spots.size():
 		return Vector2(160.0, 300.0)
-	var spot: Vector2 = db.wall_hero_spots[idx]
-	return spot + Vector2(0.0, -34.0)
+	return wall_hero_pos_at(idx)
+
+
+## Returns the garrison slot under a viewport point, or -1 when none was clicked.
+func slot_at(pos: Vector2) -> int:
+	if db == null:
+		return -1
+	for i in mini(db.wall_hero_spots.size(), garrison.size()):
+		var spot: Vector2 = db.wall_hero_spots[i]
+		# Generous hit box: feet at spot, head about 70px above, a little horizontal slack.
+		if pos.x >= spot.x - 19.0 and pos.x <= spot.x + 19.0 and pos.y >= spot.y - 76.0 and pos.y <= spot.y + 10.0:
+			return i
+	return -1
+
+
+## Returns the hero standing in the slot under a point ("" when vacant / none).
+func hero_at_point(pos: Vector2) -> String:
+	var slot: int = slot_at(pos)
+	if slot < 0:
+		return ""
+	return String(garrison[slot])
 
 
 func _process(delta: float) -> void:
@@ -128,15 +174,15 @@ func _uses_sprite(hero_id: String) -> bool:
 	return db != null and visuals != null and visuals.has_sprite(_hero_visual_id(hero_id))
 
 
-## Keeps one SpriteCanvas child per recruited hero whose visual resolves to a sprite.
+## Keeps one SpriteCanvas child per garrisoned hero whose visual resolves to a sprite.
 func _sync_hero_sprites() -> void:
 	if db == null or visuals == null or _hero_sprites == null:
 		return
 	var wanted: Dictionary = {}
-	var n: int = mini(db.hero_order.size(), db.wall_hero_spots.size())
+	var n: int = mini(garrison.size(), db.wall_hero_spots.size())
 	for i in n:
-		var id: String = db.hero_order[i]
-		if int(wall_heroes.get(id, 0)) <= 0:
+		var id: String = String(garrison[i])
+		if id == "" or int(wall_heroes.get(id, 0)) <= 0:
 			continue
 		var vid: String = _hero_visual_id(id)
 		if not visuals.has_sprite(vid):
@@ -171,6 +217,7 @@ func _draw() -> void:
 	_draw_archers()
 	_draw_merlons()
 	_draw_scaffold()
+	_draw_slot_markers()
 	_draw_wall_heroes()
 	_draw_cracks()
 	if hit_flash > 0.0:
@@ -299,21 +346,46 @@ func _draw_archer(index: int, pos: Vector2, s: float) -> void:
 
 
 func _draw_scaffold() -> void:
-	# wooden fighting ledge for recruited heroes
-	draw_rect(Rect2(36, 342, 268, 12), Color("#6b4a2f"))
-	draw_rect(Rect2(36, 342, 268, 4), Color("#8a6240"))
-	draw_rect(Rect2(36, 352, 268, 4), Color(0.1, 0.07, 0.05, 0.5))
-	for bx in [48.0, 104.0, 160.0, 216.0, 272.0]:
-		draw_line(Vector2(bx, 354), Vector2(bx + 22, 384), Color("#4c3320"), 4.0)
-		draw_line(Vector2(bx + 22, 354), Vector2(bx + 22, 384), Color("#4c3320"), 3.0)
+	# Two wooden galleries along the wall face: an upper row above the gate arch and a lower
+	# row split either side of the gate. Slot coordinates come from content/config.json.
+	_draw_ledge(Rect2(22, 342, 282, 11), [40.0, 96.0, 152.0, 208.0, 264.0], 386.0)
+	_draw_ledge(Rect2(24, 448, 94, 11), [36.0, 86.0], 482.0)
+	_draw_ledge(Rect2(214, 448, 106, 11), [226.0, 276.0], 482.0)
+
+
+func _draw_ledge(rect: Rect2, brackets: Array, brace_y: float) -> void:
+	draw_rect(rect, Color("#6b4a2f"))
+	draw_rect(Rect2(rect.position.x, rect.position.y, rect.size.x, 4), Color("#8a6240"))
+	draw_rect(Rect2(rect.position.x, rect.position.y + rect.size.y - 3.0, rect.size.x, 3), Color(0.1, 0.07, 0.05, 0.5))
+	for raw in brackets:
+		var bx: float = float(raw)
+		draw_line(Vector2(bx, rect.position.y + rect.size.y), Vector2(bx + 20.0, brace_y), Color("#4c3320"), 4.0)
+		draw_line(Vector2(bx + 20.0, rect.position.y + rect.size.y), Vector2(bx + 20.0, brace_y), Color("#4c3320"), 3.0)
+
+
+## Faint "empty post" markers so the player can see how many slots are still open.
+func _draw_slot_markers() -> void:
+	if db == null:
+		return
+	var n: int = mini(garrison.size(), db.wall_hero_spots.size())
+	for i in n:
+		if String(garrison[i]) != "":
+			continue
+		var spot: Vector2 = db.wall_hero_spots[i]
+		var c: Color = Color(0.96, 0.86, 0.64, 0.2)
+		draw_arc(spot + Vector2(0.0, -26.0), 13.0, 0.0, TAU, 16, c, 1.6)
+		draw_line(spot + Vector2(-4.0, -26.0), spot + Vector2(4.0, -26.0), c, 1.6)
+		draw_line(spot + Vector2(0.0, -30.0), spot + Vector2(0.0, -22.0), c, 1.6)
 
 
 func _draw_wall_heroes() -> void:
 	if db == null:
 		return
-	var n: int = mini(db.hero_order.size(), db.wall_hero_spots.size())
+	var n: int = mini(garrison.size(), db.wall_hero_spots.size())
 	for i in n:
-		var id: String = db.hero_order[i]
+		var id: String = String(garrison[i])
+		if id == "":
+			continue
 		var lvl: int = int(wall_heroes.get(id, 0))
 		if lvl <= 0:
 			continue
@@ -323,13 +395,15 @@ func _draw_wall_heroes() -> void:
 		_draw_wall_hero(id, pos, 0.92)
 
 
-## Name + level tags for every recruited wall hero, painted above the sprite children.
+## Name + level tags for every garrisoned wall hero, painted above the sprite children.
 func _paint_hero_labels(canvas: CanvasItem) -> void:
 	if db == null:
 		return
-	var n: int = mini(db.hero_order.size(), db.wall_hero_spots.size())
+	var n: int = mini(garrison.size(), db.wall_hero_spots.size())
 	for i in n:
-		var id: String = db.hero_order[i]
+		var id: String = String(garrison[i])
+		if id == "":
+			continue
 		var lvl: int = int(wall_heroes.get(id, 0))
 		if lvl <= 0:
 			continue
@@ -338,11 +412,11 @@ func _paint_hero_labels(canvas: CanvasItem) -> void:
 		var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
 		var nm: String = String(d.get("name", id))
 		# Sprite heroes are taller than the vector figures, so their tag floats a little higher.
-		var tag_y: float = -100.0 if _uses_sprite(id) else -86.0
-		canvas.draw_set_transform(pos, 0.0, Vector2(0.92, 0.92))
-		canvas.draw_string_outline(FONT_BODY, Vector2(-40, tag_y), nm, HORIZONTAL_ALIGNMENT_CENTER, 80, 13, 4, Color(0.05, 0.04, 0.05, 0.9))
+		# Name-only tag: 15 slots sit close together, so the level line is left to the HUD cards.
+		var tag_y: float = -100.0 if _uses_sprite(id) else -80.0
+		canvas.draw_set_transform(pos, 0.0, Vector2(0.96, 0.96))
+		canvas.draw_string_outline(FONT_BODY, Vector2(-40, tag_y), nm, HORIZONTAL_ALIGNMENT_CENTER, 80, 13, 3, Color(0.04, 0.03, 0.05, 0.95))
 		canvas.draw_string(FONT_BODY, Vector2(-40, tag_y), nm, HORIZONTAL_ALIGNMENT_CENTER, 80, 13, accent.lightened(0.25))
-		canvas.draw_string(FONT_BODY, Vector2(-40, tag_y + 13.0), "Lv.%d" % lvl, HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color("#d8c9a8"))
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -354,9 +428,10 @@ func _draw_wall_hero(id: String, pos: Vector2, s: float) -> void:
 	# legs
 	draw_line(Vector2(-4, -18), Vector2(-5, 0), Color("#241f22"), 5.0)
 	draw_line(Vector2(4, -18), Vector2(5, 0), Color("#241f22"), 5.0)
-	# "visual" picks a hand-drawn figure; unknown visuals (e.g. mod heroes) get a generic figure
-	# tinted with the hero's accent colour and glyph.
+	# "visual" picks a hand-drawn figure; heroes with a "look" block get the data-driven figure
+	# (robe / hat / beard / weapon); unknown visuals fall back to the generic accent figure.
 	var visual: String = String(d.get("visual", id))
+	var look: Variant = d.get("look", null)
 	match visual:
 		"zhang_fei":
 			_draw_zhang_fei(accent)
@@ -369,8 +444,152 @@ func _draw_wall_hero(id: String, pos: Vector2, s: float) -> void:
 		"hua_tuo":
 			_draw_hua_tuo(accent)
 		_:
-			_draw_generic_hero(accent, String(d.get("glyph", "")))
+			if look is Dictionary:
+				_draw_look_hero(accent, String(d.get("glyph", "")), look as Dictionary)
+			else:
+				_draw_generic_hero(accent, String(d.get("glyph", "")))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Data-driven wall hero: content/heroes.json "look" = {robe, trim, cape, hat, beard, weapon, weapon_color}.
+func _draw_look_hero(accent: Color, glyph: String, look: Dictionary) -> void:
+	var robe: Color = Color.from_string(String(look.get("robe", "")), accent.darkened(0.45))
+	var trim: Color = Color.from_string(String(look.get("trim", "")), accent.lightened(0.12))
+	var weapon_color: Color = Color.from_string(String(look.get("weapon_color", "")), Color("#eef3f7"))
+	var cape_hex: String = String(look.get("cape", ""))
+	if cape_hex != "":
+		var cape: Color = Color.from_string(cape_hex, robe.darkened(0.25))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-8, -44), Vector2(-21, -32), Vector2(-17, -10), Vector2(-4, -18),
+		]), cape)
+	# robe + sash
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(-11, -44), Vector2(11, -44), Vector2(14, -16), Vector2(-14, -16),
+	]), robe)
+	draw_line(Vector2(-13, -28), Vector2(13, -28), trim, 3.0)
+	draw_line(Vector2(2, -44), Vector2(7, -28), trim, 2.0)
+	# shoulder guards
+	draw_circle(Vector2(-11, -42), 4.6, trim.darkened(0.2))
+	draw_circle(Vector2(11, -42), 4.6, trim.darkened(0.2))
+	# head
+	draw_circle(Vector2(0, -52), 8.5, Color("#e3b98f"))
+	# eyes
+	draw_circle(Vector2(-3.0, -52), 1.1, Color("#231a18"))
+	draw_circle(Vector2(3.0, -52), 1.1, Color("#231a18"))
+	_draw_hero_hat(String(look.get("hat", "band")), robe, trim, accent)
+	_draw_hero_beard(String(look.get("beard", "none")))
+	if glyph != "":
+		draw_string(FONT_SERIF, Vector2(-8, -20), glyph, HORIZONTAL_ALIGNMENT_CENTER, 16, 13, accent.lightened(0.5))
+	_draw_hero_weapon(String(look.get("weapon", "spear")), weapon_color, accent)
+
+
+func _draw_hero_hat(hat: String, robe: Color, trim: Color, accent: Color) -> void:
+	match hat:
+		"helmet":
+			draw_arc(Vector2(0, -54), 9.5, PI, TAU, 12, Color("#8f8777"), 4.0)
+			draw_line(Vector2(0, -64), Vector2(0, -71), accent, 3.0)
+			draw_circle(Vector2(0, -72), 2.4, accent.lightened(0.2))
+		"taoist":
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-8, -59), Vector2(-7, -73), Vector2(7, -73), Vector2(8, -59),
+			]), robe.darkened(0.2))
+			draw_line(Vector2(-7, -68), Vector2(7, -68), trim, 2.0)
+			draw_line(Vector2(0, -73), Vector2(0, -79), trim, 2.0)
+		"bun":
+			draw_circle(Vector2(0, -62), 5.0, Color("#241d20"))
+			draw_line(Vector2(-7, -63), Vector2(7, -63), trim, 2.0)
+			draw_circle(Vector2(0, -62), 2.0, accent.lightened(0.3))
+		"twin_bun":
+			draw_circle(Vector2(-7, -60), 4.2, Color("#241d20"))
+			draw_circle(Vector2(7, -60), 4.2, Color("#241d20"))
+			draw_circle(Vector2(-7, -60), 1.7, accent.lightened(0.3))
+			draw_circle(Vector2(7, -60), 1.7, accent.lightened(0.3))
+			draw_line(Vector2(-8, -56), Vector2(8, -56), trim, 2.0)
+		"lord":
+			draw_rect(Rect2(-10, -63, 20, 6), Color("#2a2430"))
+			draw_rect(Rect2(-10, -63, 20, 2), trim)
+			for i in 3:
+				var bx: float = -7.0 + float(i) * 7.0
+				draw_line(Vector2(bx, -63), Vector2(bx, -68), trim, 1.8)
+				draw_circle(Vector2(bx, -69), 1.5, trim.lightened(0.2))
+		"scholar":
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-10, -58), Vector2(-8, -70), Vector2(8, -70), Vector2(10, -58),
+			]), robe.darkened(0.25))
+			draw_line(Vector2(-8, -66), Vector2(8, -66), trim, 2.0)
+			draw_line(Vector2(-8, -60), Vector2(8, -60), trim, 1.6)
+		"crown":
+			draw_rect(Rect2(-9, -62, 18, 5), Color("#2a2430"))
+			draw_rect(Rect2(-9, -62, 18, 2), trim)
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-8, -62), Vector2(-5, -70), Vector2(0, -63), Vector2(5, -70), Vector2(8, -62),
+			]), trim)
+		_:
+			# band (headband with trailing tails)
+			draw_rect(Rect2(-9, -60, 18, 5), accent.darkened(0.1))
+			draw_line(Vector2(9, -57), Vector2(16, -48), accent, 2.5)
+			draw_line(Vector2(8, -55), Vector2(14, -45), accent.darkened(0.15), 1.8)
+
+
+func _draw_hero_beard(beard: String) -> void:
+	match beard:
+		"short":
+			draw_line(Vector2(-2, -46), Vector2(-3, -39), Color("#241d20"), 2.6)
+			draw_line(Vector2(2, -46), Vector2(2, -40), Color("#241d20"), 2.2)
+		"long":
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-6, -46), Vector2(6, -46), Vector2(4, -32), Vector2(0, -26), Vector2(-4, -32),
+			]), Color("#1b1513"))
+		"white":
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-6, -46), Vector2(6, -46), Vector2(4, -31), Vector2(0, -25), Vector2(-4, -31),
+			]), Color("#e6dfcf"))
+		_:
+			pass
+
+
+func _draw_hero_weapon(weapon: String, wcol: Color, accent: Color) -> void:
+	match weapon:
+		"bow":
+			draw_arc(Vector2(18, -36), 19.0, -1.2, 1.2, 12, Color("#7a5c3b"), 3.2)
+			draw_line(Vector2(18, -55), Vector2(12, -36), Color("#e6dfcf"), 1.5)
+			draw_line(Vector2(18, -17), Vector2(12, -36), Color("#e6dfcf"), 1.5)
+		"blade":
+			draw_line(Vector2(12, -40), Vector2(30, -68), Color("#6e5137"), 3.2)
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(30, -68), Vector2(43, -74), Vector2(42, -58), Vector2(33, -56),
+			]), wcol)
+		"staff":
+			draw_line(Vector2(15, -8), Vector2(21, -68), Color("#6e5137"), 3.0)
+			draw_circle(Vector2(21, -72), 5.2, wcol)
+			draw_circle(Vector2(21, -72), 2.2, Color(1, 1, 1, 0.75))
+			draw_arc(Vector2(21, -72), 8.0, 0.0, TAU, 14, Color(accent.r, accent.g, accent.b, 0.55), 1.6)
+		"fan":
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(16, -34), Vector2(34, -50), Vector2(38, -40), Vector2(26, -26), Vector2(18, -26),
+			]), wcol)
+			draw_line(Vector2(16, -34), Vector2(26, -28), Color("#8a6a45"), 2.0)
+		"sword":
+			draw_line(Vector2(12, -34), Vector2(15, -42), Color("#6e5137"), 3.0)
+			draw_line(Vector2(14, -40), Vector2(34, -62), wcol, 3.4)
+			draw_line(Vector2(11, -39), Vector2(19, -45), Color("#d9b061"), 2.4)
+		"scroll":
+			draw_rect(Rect2(15, -40, 9, 18), wcol)
+			draw_rect(Rect2(13, -42, 13, 3), Color("#8a6a45"))
+			draw_rect(Rect2(13, -25, 13, 3), Color("#8a6a45"))
+			draw_line(Vector2(18, -36), Vector2(18, -28), Color("#8a3a2a"), 1.6)
+		"gourd":
+			draw_circle(Vector2(20, -30), 6.0, wcol.darkened(0.3))
+			draw_circle(Vector2(20, -38), 3.6, wcol.darkened(0.3))
+			draw_line(Vector2(20, -42), Vector2(22, -47), Color("#5b3f28"), 2.0)
+			draw_line(Vector2(19, -30), Vector2(21, -30), Color("#f0d9a8"), 1.6)
+		_:
+			# spear
+			draw_line(Vector2(14, -38), Vector2(30, -70), Color("#6e5137"), 3.0)
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(30, -70), Vector2(39, -68), Vector2(32, -59),
+			]), wcol)
+			draw_circle(Vector2(30, -66), 2.4, Color(accent.r, accent.g, accent.b, 0.85))
 
 
 func _draw_generic_hero(accent: Color, glyph: String) -> void:

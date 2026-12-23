@@ -28,6 +28,9 @@ var stun_timer: float = 0.0
 var burn_time: float = 0.0
 var burn_dps: float = 0.0
 var burn_tick: float = 0.0
+## Slow effect: speed_factor < 1 slows movement and attack rate while slow_timer > 0.
+var slow_timer: float = 0.0
+var slow_factor: float = 1.0
 var heal_power: float = 0.0
 var heal_interval: float = 0.0
 var heal_timer: float = 0.0
@@ -118,6 +121,23 @@ func apply_burn(dps: float, seconds: float) -> void:
 	queue_redraw()
 
 
+## Applies (or refreshes) a slow: factor is the speed multiplier (0.5 = half speed).
+func apply_slow(factor: float, seconds: float) -> void:
+	if not alive or seconds <= 0.0:
+		return
+	var f: float = clampf(factor, 0.1, 1.0)
+	if slow_timer <= 0.0:
+		slow_factor = f
+	else:
+		slow_factor = minf(slow_factor, f)
+	slow_timer = maxf(slow_timer, seconds)
+	queue_redraw()
+
+
+func slow_multiplier() -> float:
+	return clampf(slow_factor, 0.1, 1.0) if slow_timer > 0.0 else 1.0
+
+
 func heal(amount: float) -> void:
 	if not alive:
 		return
@@ -151,7 +171,7 @@ func tick_visual(dt: float, is_moving: bool) -> void:
 	if _uses_sprite():
 		# Sprite actors must redraw every tick so idle / walk / attack frames advance.
 		queue_redraw()
-	elif stun_timer > 0.0 or burn_time > 0.0 or attack_anim > 0.0:
+	elif stun_timer > 0.0 or burn_time > 0.0 or slow_timer > 0.0 or attack_anim > 0.0:
 		queue_redraw()
 
 
@@ -625,6 +645,14 @@ func _draw_status(s: float) -> void:
 			draw_colored_polygon(PackedVector2Array([
 				Vector2(fx, fy - 12.0), Vector2(fx + 6.0, fy), Vector2(fx, fy + 5.0), Vector2(fx - 6.0, fy),
 			]), Color(1.0, 0.55 + 0.15 * float(i), 0.2, 0.85))
+	if slow_timer > 0.0:
+		# Icy ring at the feet plus a small frost mark above the head.
+		var pulse: float = 0.5 + 0.5 * sin(walk_time * 5.0)
+		draw_arc(Vector2(0, -2), 20.0 * s + pulse * 3.0, 0.0, TAU, 24, Color(0.62, 0.86, 1.0, 0.55), 2.2)
+		for i in 2:
+			var sx: float = -8.0 + float(i) * 16.0
+			draw_line(Vector2(sx - 4.0, -68.0 * s), Vector2(sx + 4.0, -68.0 * s), Color("#bfe6ff"), 1.8)
+			draw_line(Vector2(sx, -72.0 * s), Vector2(sx, -64.0 * s), Color("#bfe6ff"), 1.8)
 
 
 func _draw_health_bar(s: float) -> void:

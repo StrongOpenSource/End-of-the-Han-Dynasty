@@ -7,24 +7,102 @@
     "visual": "zhang_fei",
     "accent": "#d85c4a",
     "desc": "每5秒怒吼，震伤并眩晕近身敌军",
-    "recruit_cost": {"gold": 240},
-    "upgrade_base": {"gold": 110},
+    "recruit_cost": {
+      "gold": 240
+    },
+    "upgrade_base": {
+      "gold": 110
+    },
     "upgrade_growth": 1.18,
     "max_level": 0,
-    "unlock": {"wave": 1},
+    "unlock": {
+      "wave": 1
+    },
     "ability": {
       "cooldown": 5.0,
       "requires_hit": true,
       "actions": [
-        {"op": "damage_area", "center": "hero_front", "radius": 168, "damage": {"base": 70, "per_level": 18}, "pierce": 0.25, "source": "ability"},
-        {"op": "stun_area", "center": "hero_front", "radius": 168, "stun": {"base": 0.5, "per_level": 0.05}, "if": "hit"},
-        {"op": "fx_ring", "pos": "hero_front", "r0": 26, "r1": 168, "color": {"color": "accent", "alpha": 0.85}, "life": 0.42, "width": 7, "if": "hit"},
-        {"op": "fx_ring", "pos": "hero_front", "r0": 14, "r1": 100.8, "color": {"color": "#ffd9b3", "alpha": 0.6}, "life": 0.3, "width": 4, "if": "hit"},
-        {"op": "fx_text", "pos": "hero_front", "offset": [0, -90], "text": "燕人怒吼!", "color": {"color": "accent", "lighten": 0.25}, "size": 22, "life": 0.9, "rise": -34, "gravity": 10, "serif": true, "if": "hit"},
-        {"op": "sound", "name": "shout", "volume_db": -9, "pitch": 1.05, "if": "hit"},
-        {"op": "trauma", "amount": 0.22, "if": "hit"}
+        {
+          "op": "damage_area",
+          "center": "hero_front",
+          "radius": 168,
+          "damage": {
+            "base": 70,
+            "per_level": 18
+          },
+          "pierce": 0.25,
+          "source": "ability"
+        },
+        {
+          "op": "stun_area",
+          "center": "hero_front",
+          "radius": 168,
+          "stun": {
+            "base": 0.5,
+            "per_level": 0.05
+          },
+          "if": "hit"
+        },
+        {
+          "op": "fx_ring",
+          "pos": "hero_front",
+          "r0": 26,
+          "r1": 168,
+          "color": {
+            "color": "accent",
+            "alpha": 0.85
+          },
+          "life": 0.42,
+          "width": 7,
+          "if": "hit"
+        },
+        {
+          "op": "fx_ring",
+          "pos": "hero_front",
+          "r0": 14,
+          "r1": 100.8,
+          "color": {
+            "color": "#ffd9b3",
+            "alpha": 0.6
+          },
+          "life": 0.3,
+          "width": 4,
+          "if": "hit"
+        },
+        {
+          "op": "fx_text",
+          "pos": "hero_front",
+          "offset": [
+            0,
+            -90
+          ],
+          "text": "燕人怒吼!",
+          "color": {
+            "color": "accent",
+            "lighten": 0.25
+          },
+          "size": 22,
+          "life": 0.9,
+          "rise": -34,
+          "gravity": 10,
+          "serif": true,
+          "if": "hit"
+        },
+        {
+          "op": "sound",
+          "name": "shout",
+          "volume_db": -9,
+          "pitch": 1.05,
+          "if": "hit"
+        },
+        {
+          "op": "trauma",
+          "amount": 0.22,
+          "if": "hit"
+        }
       ]
-    }
+    },
+    "role": "attack"
   },
   {
     "id": "zhao_yun",
@@ -34,20 +112,63 @@
     "visual": "zhao_yun",
     "accent": "#dfe6f0",
     "desc": "连续突刺，专挑最前的敌军",
-    "recruit_cost": {"gold": 420},
-    "upgrade_base": {"gold": 140},
+    "recruit_cost": {
+      "gold": 420
+    },
+    "upgrade_base": {
+      "gold": 140
+    },
     "upgrade_growth": 1.19,
     "max_level": 0,
-    "unlock": {"wave": 1},
+    "unlock": {
+      "wave": 1
+    },
     "ability": {
       "cooldown": 0.55,
       "requires_hit": true,
       "actions": [
-        {"op": "damage_front", "damage": {"base": 32, "per_level": 7}, "pierce": 0.5, "source": "ability"},
-        {"op": "fx_streak", "from": "wall_hero", "from_offset": [10, -18], "to": "first_target", "to_offset": [0, -34], "color": {"color": "#dbeef7", "alpha": 0.92}, "width": 4.5, "life": 0.15, "if": "hit"},
-        {"op": "sound", "name": "spear", "volume_db": -11, "pitch": [1.05, 1.2], "if": "hit"}
+        {
+          "op": "damage_front",
+          "damage": {
+            "base": 32,
+            "per_level": 7
+          },
+          "pierce": 0.5,
+          "source": "ability"
+        },
+        {
+          "op": "fx_streak",
+          "from": "wall_hero",
+          "from_offset": [
+            10,
+            -18
+          ],
+          "to": "first_target",
+          "to_offset": [
+            0,
+            -34
+          ],
+          "color": {
+            "color": "#dbeef7",
+            "alpha": 0.92
+          },
+          "width": 4.5,
+          "life": 0.15,
+          "if": "hit"
+        },
+        {
+          "op": "sound",
+          "name": "spear",
+          "volume_db": -11,
+          "pitch": [
+            1.05,
+            1.2
+          ],
+          "if": "hit"
+        }
       ]
-    }
+    },
+    "role": "attack"
   },
   {
     "id": "huang_zhong",
@@ -57,21 +178,71 @@
     "visual": "huang_zhong",
     "accent": "#e0b04a",
     "desc": "贯甲劲箭，贯穿一列敌军",
-    "recruit_cost": {"gold": 680},
-    "upgrade_base": {"gold": 200},
-    "upgrade_growth": 1.20,
+    "recruit_cost": {
+      "gold": 680
+    },
+    "upgrade_base": {
+      "gold": 200
+    },
+    "upgrade_growth": 1.2,
     "max_level": 0,
-    "unlock": {"wave": 1},
+    "unlock": {
+      "wave": 1
+    },
     "ability": {
       "cooldown": 2.4,
       "requires_hit": true,
       "actions": [
-        {"op": "damage_chain", "band": 70, "max_targets": 4, "x_tolerance": 24, "damage": {"base": 120, "per_level": 24}, "pierce": 0.3, "source": "ability"},
-        {"op": "fx_streak", "from": "wall_hero", "from_offset": [10, -14], "to": "last_target", "to_offset": [0, -34], "color": {"color": "#ffdb7a", "alpha": 0.95}, "width": 6, "life": 0.22, "if": "hit"},
-        {"op": "sound", "name": "snipe", "volume_db": -9, "pitch": [0.95, 1.05], "if": "hit"},
-        {"op": "trauma", "amount": 0.1, "if": "hit"}
+        {
+          "op": "damage_chain",
+          "band": 70,
+          "max_targets": 4,
+          "x_tolerance": 24,
+          "damage": {
+            "base": 120,
+            "per_level": 24
+          },
+          "pierce": 0.3,
+          "source": "ability"
+        },
+        {
+          "op": "fx_streak",
+          "from": "wall_hero",
+          "from_offset": [
+            10,
+            -14
+          ],
+          "to": "last_target",
+          "to_offset": [
+            0,
+            -34
+          ],
+          "color": {
+            "color": "#ffdb7a",
+            "alpha": 0.95
+          },
+          "width": 6,
+          "life": 0.22,
+          "if": "hit"
+        },
+        {
+          "op": "sound",
+          "name": "snipe",
+          "volume_db": -9,
+          "pitch": [
+            0.95,
+            1.05
+          ],
+          "if": "hit"
+        },
+        {
+          "op": "trauma",
+          "amount": 0.1,
+          "if": "hit"
+        }
       ]
-    }
+    },
+    "role": "attack"
   },
   {
     "id": "zhuge_liang",
@@ -81,18 +252,46 @@
     "visual": "zhuge_liang",
     "accent": "#6fa8c9",
     "desc": "火符焚击最密集的敌群并点燃",
-    "recruit_cost": {"gold": 950},
-    "upgrade_base": {"gold": 260},
-    "upgrade_growth": 1.20,
+    "recruit_cost": {
+      "gold": 950
+    },
+    "upgrade_base": {
+      "gold": 260
+    },
+    "upgrade_growth": 1.2,
     "max_level": 0,
-    "unlock": {"wave": 1},
+    "unlock": {
+      "wave": 1
+    },
     "ability": {
       "cooldown": 3.6,
       "requires_hit": true,
       "actions": [
-        {"op": "talisman", "target": "densest", "radius": 96, "damage": {"base": 140, "per_level": 30}, "pierce": 0.2, "burn_dps": {"base": 16, "per_level": 4}, "burn_time": 3.0, "source": "skill", "sound": "fire", "volume_db": -13, "pitch": [0.95, 1.1]}
+        {
+          "op": "talisman",
+          "target": "densest",
+          "radius": 96,
+          "damage": {
+            "base": 140,
+            "per_level": 30
+          },
+          "pierce": 0.2,
+          "burn_dps": {
+            "base": 16,
+            "per_level": 4
+          },
+          "burn_time": 3.0,
+          "source": "skill",
+          "sound": "fire",
+          "volume_db": -13,
+          "pitch": [
+            0.95,
+            1.1
+          ]
+        }
       ]
-    }
+    },
+    "role": "attack"
   },
   {
     "id": "hua_tuo",
@@ -102,20 +301,959 @@
     "visual": "hua_tuo",
     "accent": "#7fbf7a",
     "desc": "定时修缮城墙，回复城防",
-    "recruit_cost": {"gold": 700},
-    "upgrade_base": {"gold": 180},
+    "recruit_cost": {
+      "gold": 700
+    },
+    "upgrade_base": {
+      "gold": 180
+    },
     "upgrade_growth": 1.19,
     "max_level": 0,
-    "unlock": {"wave": 1},
+    "unlock": {
+      "wave": 1
+    },
     "ability": {
       "cooldown": 4.5,
       "requires_hit": false,
       "actions": [
-        {"op": "heal_wall", "flat": {"base": 28, "per_level": 8}, "ratio": 0.01},
-        {"op": "heal_hero", "percent": 0.08},
-        {"op": "fx_ring", "pos": "wall", "r0": 30, "r1": 130, "color": {"color": "#8ce69a", "alpha": 0.65}, "life": 0.5, "width": 5},
-        {"op": "fx_text", "pos": {"x": 270, "y": 250}, "text": "+{healed_wall:%.0f}", "color": "#9ae08a", "size": 18, "life": 0.9, "rise": -38, "if": "healed"},
-        {"op": "sound", "name": "heal", "volume_db": -10, "pitch": 1.05}
+        {
+          "op": "heal_wall",
+          "flat": {
+            "base": 28,
+            "per_level": 8
+          },
+          "ratio": 0.01
+        },
+        {
+          "op": "heal_hero",
+          "percent": 0.08
+        },
+        {
+          "op": "fx_ring",
+          "pos": "wall",
+          "r0": 30,
+          "r1": 130,
+          "color": {
+            "color": "#8ce69a",
+            "alpha": 0.65
+          },
+          "life": 0.5,
+          "width": 5
+        },
+        {
+          "op": "fx_text",
+          "pos": {
+            "x": 270,
+            "y": 250
+          },
+          "text": "+{healed_wall:%.0f}",
+          "color": "#9ae08a",
+          "size": 18,
+          "life": 0.9,
+          "rise": -38,
+          "if": "healed"
+        },
+        {
+          "op": "sound",
+          "name": "heal",
+          "volume_db": -10,
+          "pitch": 1.05
+        }
+      ]
+    },
+    "role": "support"
+  },
+  {
+    "id": "gan_ning",
+    "name": "甘宁",
+    "title": "锦帆夜袭",
+    "glyph": "甘",
+    "visual": "gan_ning",
+    "role": "attack",
+    "accent": "#3fb8c4",
+    "desc": "连珠飞矢，齐射最前的数名敌军",
+    "recruit_cost": {
+      "gold": 360
+    },
+    "upgrade_base": {
+      "gold": 120
+    },
+    "upgrade_growth": 1.18,
+    "max_level": 0,
+    "unlock": {
+      "wave": 1
+    },
+    "look": {
+      "robe": "#2f6f7a",
+      "trim": "#f0cf7a",
+      "cape": "#1d4a52",
+      "hat": "band",
+      "beard": "short",
+      "weapon": "bow",
+      "weapon_color": "#9fe8ee"
+    },
+    "ability": {
+      "cooldown": 2.0,
+      "requires_hit": true,
+      "actions": [
+        {
+          "op": "arrow_volley",
+          "count": 3,
+          "range_x": 660,
+          "damage": {
+            "base": 34,
+            "per_level": 8
+          },
+          "pierce": 0.4,
+          "source": "ability",
+          "from": "wall_hero",
+          "from_offset": [
+            8,
+            -26
+          ],
+          "sound": "bow",
+          "volume_db": -12,
+          "pitch": [
+            1.0,
+            1.15
+          ]
+        },
+        {
+          "op": "fx_burst",
+          "pos": "wall_hero",
+          "offset": [
+            10,
+            -26
+          ],
+          "color": {
+            "color": "accent",
+            "alpha": 0.8
+          },
+          "count": 4,
+          "speed": 90,
+          "life": 0.3,
+          "size": 2.6,
+          "gravity": 0,
+          "if": "hit"
+        }
+      ]
+    }
+  },
+  {
+    "id": "xiahou_dun",
+    "name": "夏侯惇",
+    "title": "刚烈",
+    "glyph": "夏",
+    "visual": "xiahou_dun",
+    "role": "attack",
+    "accent": "#c0563f",
+    "desc": "横扫城前近身敌军，重创一片",
+    "recruit_cost": {
+      "gold": 440
+    },
+    "upgrade_base": {
+      "gold": 130
+    },
+    "upgrade_growth": 1.18,
+    "max_level": 0,
+    "unlock": {
+      "wave": 2
+    },
+    "look": {
+      "robe": "#7a2f2a",
+      "trim": "#d9b061",
+      "cape": "#3a1a1a",
+      "hat": "helmet",
+      "beard": "short",
+      "weapon": "blade",
+      "weapon_color": "#e6edf0"
+    },
+    "ability": {
+      "cooldown": 2.6,
+      "requires_hit": true,
+      "actions": [
+        {
+          "op": "damage_area",
+          "center": "hero_front",
+          "offset": [
+            26,
+            0
+          ],
+          "radius": 150,
+          "damage": {
+            "base": 95,
+            "per_level": 24
+          },
+          "pierce": 0.45,
+          "source": "ability"
+        },
+        {
+          "op": "fx_ring",
+          "pos": "hero_front",
+          "offset": [
+            26,
+            0
+          ],
+          "r0": 24,
+          "r1": 150,
+          "color": {
+            "color": "accent",
+            "alpha": 0.85
+          },
+          "life": 0.36,
+          "width": 6,
+          "if": "hit"
+        },
+        {
+          "op": "fx_text",
+          "pos": "hero_front",
+          "offset": [
+            26,
+            -80
+          ],
+          "text": "刚烈!",
+          "color": {
+            "color": "accent",
+            "lighten": 0.3
+          },
+          "size": 20,
+          "life": 0.8,
+          "rise": -30,
+          "serif": true,
+          "if": "hit"
+        },
+        {
+          "op": "sound",
+          "name": "shout",
+          "volume_db": -13,
+          "pitch": 0.85,
+          "if": "hit"
+        },
+        {
+          "op": "trauma",
+          "amount": 0.14,
+          "if": "hit"
+        }
+      ]
+    }
+  },
+  {
+    "id": "yu_ji",
+    "name": "于吉",
+    "title": "太平雷法",
+    "glyph": "于",
+    "visual": "yu_ji",
+    "role": "attack",
+    "accent": "#8f7fe8",
+    "desc": "召引天雷，在敌群间连锁弹射并震慑",
+    "recruit_cost": {
+      "gold": 700
+    },
+    "upgrade_base": {
+      "gold": 190
+    },
+    "upgrade_growth": 1.19,
+    "max_level": 0,
+    "unlock": {
+      "wave": 4
+    },
+    "look": {
+      "robe": "#4a3f7a",
+      "trim": "#cfc6ff",
+      "cape": "",
+      "hat": "taoist",
+      "beard": "white",
+      "weapon": "staff",
+      "weapon_color": "#b9a8ff"
+    },
+    "ability": {
+      "cooldown": 3.2,
+      "requires_hit": true,
+      "actions": [
+        {
+          "op": "chain_lightning",
+          "targets": 4,
+          "jump_radius": 175,
+          "damage": {
+            "base": 85,
+            "per_level": 22
+          },
+          "pierce": 0.35,
+          "falloff": 0.8,
+          "stun": 0.35,
+          "source": "ability",
+          "from": "wall_hero",
+          "from_offset": [
+            8,
+            -24
+          ],
+          "color": {
+            "color": "#cfe0ff",
+            "alpha": 0.95
+          },
+          "width": 4.5,
+          "life": 0.16
+        },
+        {
+          "op": "fx_text",
+          "pos": "last_target",
+          "offset": [
+            0,
+            -64
+          ],
+          "text": "太平雷法!",
+          "color": {
+            "color": "#cfc6ff",
+            "alpha": 0.95
+          },
+          "size": 20,
+          "life": 0.8,
+          "rise": -30,
+          "serif": true,
+          "if": "hit"
+        },
+        {
+          "op": "sound",
+          "name": "snipe",
+          "volume_db": -11,
+          "pitch": [
+            1.15,
+            1.3
+          ],
+          "if": "hit"
+        },
+        {
+          "op": "trauma",
+          "amount": 0.12,
+          "if": "hit"
+        }
+      ]
+    }
+  },
+  {
+    "id": "diao_chan",
+    "name": "貂蝉",
+    "title": "倾城",
+    "glyph": "貂",
+    "visual": "diao_chan",
+    "role": "attack",
+    "accent": "#f08cb4",
+    "desc": "月华倾泻，灼伤敌群并迟滞其行军",
+    "recruit_cost": {
+      "gold": 780
+    },
+    "upgrade_base": {
+      "gold": 200
+    },
+    "upgrade_growth": 1.19,
+    "max_level": 0,
+    "unlock": {
+      "wave": 5
+    },
+    "look": {
+      "robe": "#b0506f",
+      "trim": "#ffe0ea",
+      "cape": "#7a2f4a",
+      "hat": "bun",
+      "beard": "none",
+      "weapon": "fan",
+      "weapon_color": "#ffd6e4"
+    },
+    "ability": {
+      "cooldown": 4.2,
+      "requires_hit": true,
+      "actions": [
+        {
+          "op": "arcane_burst",
+          "target": "densest",
+          "radius": 105,
+          "damage": {
+            "base": 70,
+            "per_level": 20
+          },
+          "pierce": 0.2,
+          "slow": 0.5,
+          "slow_time": 2.6,
+          "source": "ability",
+          "color": {
+            "color": "#f7a8c8",
+            "alpha": 0.85
+          }
+        },
+        {
+          "op": "fx_ring",
+          "pos": "last_pos",
+          "r0": 16,
+          "r1": 105,
+          "color": {
+            "color": "#ffd0e4",
+            "alpha": 0.7
+          },
+          "life": 0.4,
+          "width": 4,
+          "if": "hit"
+        },
+        {
+          "op": "fx_text",
+          "pos": "last_pos",
+          "offset": [
+            0,
+            -70
+          ],
+          "text": "倾城!",
+          "color": {
+            "color": "#ffc2da",
+            "alpha": 0.95
+          },
+          "size": 22,
+          "life": 0.9,
+          "rise": -32,
+          "serif": true,
+          "if": "hit"
+        },
+        {
+          "op": "sound",
+          "name": "fire",
+          "volume_db": -16,
+          "pitch": [
+            1.25,
+            1.35
+          ],
+          "if": "hit"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cao_cao",
+    "name": "曹操",
+    "title": "乱世奸雄",
+    "glyph": "曹",
+    "visual": "cao_cao",
+    "role": "buff",
+    "accent": "#c95f6a",
+    "desc": "号令三军，短时提升全军伤害与攻速",
+    "recruit_cost": {
+      "gold": 560
+    },
+    "upgrade_base": {
+      "gold": 160
+    },
+    "upgrade_growth": 1.19,
+    "max_level": 0,
+    "unlock": {
+      "wave": 2
+    },
+    "look": {
+      "robe": "#2b2f4a",
+      "trim": "#d9b061",
+      "cape": "#7a1f2a",
+      "hat": "lord",
+      "beard": "long",
+      "weapon": "sword",
+      "weapon_color": "#dfe7ea"
+    },
+    "ability": {
+      "cooldown": 10.0,
+      "requires_hit": false,
+      "actions": [
+        {
+          "op": "buff",
+          "kind": "rally",
+          "time": 6.0,
+          "dmg_mult": {
+            "base": 1.25,
+            "per_level": 0.03
+          },
+          "speed_mult": {
+            "base": 1.18,
+            "per_level": 0.02
+          }
+        },
+        {
+          "op": "fx_ring",
+          "pos": "wall_hero",
+          "r0": 20,
+          "r1": 130,
+          "color": {
+            "color": "#f0cf7a",
+            "alpha": 0.8
+          },
+          "life": 0.5,
+          "width": 5
+        },
+        {
+          "op": "fx_text",
+          "pos": "wall_hero",
+          "offset": [
+            0,
+            -82
+          ],
+          "text": "号令三军!",
+          "color": {
+            "color": "#ffe08a",
+            "alpha": 0.95
+          },
+          "size": 20,
+          "life": 1.0,
+          "rise": -30,
+          "serif": true
+        },
+        {
+          "op": "sound",
+          "name": "drum",
+          "volume_db": -13,
+          "pitch": 1.12
+        }
+      ]
+    }
+  },
+  {
+    "id": "xiao_qiao",
+    "name": "小乔",
+    "title": "天香",
+    "glyph": "乔",
+    "visual": "xiao_qiao",
+    "role": "buff",
+    "accent": "#f4a6c0",
+    "desc": "轻舞鼓舞，短时大幅提升弓弩与武将攻速",
+    "recruit_cost": {
+      "gold": 620
+    },
+    "upgrade_base": {
+      "gold": 170
+    },
+    "upgrade_growth": 1.19,
+    "max_level": 0,
+    "unlock": {
+      "wave": 3
+    },
+    "look": {
+      "robe": "#d98a6a",
+      "trim": "#fff0d0",
+      "cape": "#8a3a4a",
+      "hat": "twin_bun",
+      "beard": "none",
+      "weapon": "fan",
+      "weapon_color": "#ffd0d8"
+    },
+    "ability": {
+      "cooldown": 9.0,
+      "requires_hit": false,
+      "actions": [
+        {
+          "op": "buff",
+          "kind": "haste",
+          "time": 5.0,
+          "speed_mult": {
+            "base": 1.6,
+            "per_level": 0.05
+          },
+          "cd_mult": {
+            "base": 0.65,
+            "per_level": -0.02
+          }
+        },
+        {
+          "op": "fx_ring",
+          "pos": "wall_hero",
+          "r0": 16,
+          "r1": 110,
+          "color": {
+            "color": "#f7b8d0",
+            "alpha": 0.8
+          },
+          "life": 0.5,
+          "width": 4
+        },
+        {
+          "op": "fx_burst",
+          "pos": "wall_hero",
+          "color": "#ffd6e6",
+          "count": 14,
+          "speed": 140,
+          "life": 0.7,
+          "size": 3.4,
+          "gravity": -30,
+          "kind": "spark"
+        },
+        {
+          "op": "fx_text",
+          "pos": "wall_hero",
+          "offset": [
+            0,
+            -82
+          ],
+          "text": "天香鼓舞!",
+          "color": {
+            "color": "#ffd0e0",
+            "alpha": 0.95
+          },
+          "size": 19,
+          "life": 1.0,
+          "rise": -30,
+          "serif": true
+        },
+        {
+          "op": "sound",
+          "name": "heal",
+          "volume_db": -12,
+          "pitch": 1.25
+        }
+      ]
+    }
+  },
+  {
+    "id": "xun_yu",
+    "name": "荀彧",
+    "title": "王佐之才",
+    "glyph": "荀",
+    "visual": "xun_yu",
+    "role": "buff",
+    "accent": "#7fa8d8",
+    "desc": "坐镇主城，提升弓弩伤害与暴击，并缩短武将技能冷却",
+    "recruit_cost": {
+      "gold": 820
+    },
+    "upgrade_base": {
+      "gold": 210
+    },
+    "upgrade_growth": 1.2,
+    "max_level": 0,
+    "unlock": {
+      "wave": 6
+    },
+    "look": {
+      "robe": "#3d5a7a",
+      "trim": "#cfe0f0",
+      "cape": "",
+      "hat": "scholar",
+      "beard": "short",
+      "weapon": "scroll",
+      "weapon_color": "#e8e2d2"
+    },
+    "aura": [
+      {
+        "stat": "archer_damage",
+        "mul": 1.12,
+        "mul_per_level": 0.02
+      },
+      {
+        "stat": "archer_crit_chance",
+        "add": 0.06,
+        "add_per_level": 0.01
+      },
+      {
+        "stat": "hero_cooldown",
+        "mul": 0.9,
+        "mul_per_level": -0.015,
+        "min": 0.55
+      }
+    ],
+    "ability": {
+      "passive": true,
+      "cooldown": 1.0,
+      "requires_hit": false,
+      "actions": []
+    }
+  },
+  {
+    "id": "zuo_ci",
+    "name": "左慈",
+    "title": "撒豆成兵",
+    "glyph": "左",
+    "visual": "zuo_ci",
+    "role": "summon",
+    "accent": "#8fc98a",
+    "desc": "撒豆化兵，召出符兵拦截敌军",
+    "recruit_cost": {
+      "gold": 740
+    },
+    "upgrade_base": {
+      "gold": 190
+    },
+    "upgrade_growth": 1.19,
+    "max_level": 0,
+    "unlock": {
+      "wave": 4
+    },
+    "look": {
+      "robe": "#3f6b52",
+      "trim": "#e6dfcf",
+      "cape": "",
+      "hat": "taoist",
+      "beard": "white",
+      "weapon": "gourd",
+      "weapon_color": "#b8e6a0"
+    },
+    "ability": {
+      "cooldown": 8.5,
+      "requires_hit": false,
+      "actions": [
+        {
+          "op": "summon",
+          "count": 2,
+          "unit": {
+            "kind": "melee",
+            "name": "符兵",
+            "glyph": "符",
+            "color": "#a8d88f",
+            "hp": {
+              "base": 150,
+              "per_level": 40
+            },
+            "damage": {
+              "base": 16,
+              "per_level": 4
+            },
+            "interval": 0.85,
+            "speed": 170,
+            "duration": {
+              "base": 14,
+              "per_level": 1
+            },
+            "reach": 64,
+            "scale": 0.84,
+            "max_active": 8,
+            "hold_offset": 78,
+            "pierce": 0.25
+          }
+        },
+        {
+          "op": "fx_ring",
+          "pos": "wall_hero",
+          "r0": 14,
+          "r1": 90,
+          "color": {
+            "color": "#b8e6a0",
+            "alpha": 0.8
+          },
+          "life": 0.4,
+          "width": 4
+        },
+        {
+          "op": "fx_text",
+          "pos": "wall_hero",
+          "offset": [
+            0,
+            -82
+          ],
+          "text": "撒豆成兵!",
+          "color": {
+            "color": "#c8f0b0",
+            "alpha": 0.95
+          },
+          "size": 19,
+          "life": 1.0,
+          "rise": -30,
+          "serif": true
+        },
+        {
+          "op": "sound",
+          "name": "heal",
+          "volume_db": -13,
+          "pitch": 1.12
+        }
+      ]
+    }
+  },
+  {
+    "id": "sun_ce",
+    "name": "孙策",
+    "title": "江东子弟",
+    "glyph": "孙",
+    "visual": "sun_ce",
+    "role": "summon",
+    "accent": "#e07a4a",
+    "desc": "振臂一呼，召来江东子弟兵冲锋陷阵",
+    "recruit_cost": {
+      "gold": 860
+    },
+    "upgrade_base": {
+      "gold": 220
+    },
+    "upgrade_growth": 1.19,
+    "max_level": 0,
+    "unlock": {
+      "wave": 6
+    },
+    "look": {
+      "robe": "#a34a2a",
+      "trim": "#f0cf7a",
+      "cape": "#7a2f1f",
+      "hat": "band",
+      "beard": "none",
+      "weapon": "spear",
+      "weapon_color": "#eef3f7"
+    },
+    "ability": {
+      "cooldown": 9.0,
+      "requires_hit": false,
+      "actions": [
+        {
+          "op": "summon",
+          "count": 3,
+          "unit": {
+            "kind": "melee",
+            "name": "江东子弟",
+            "glyph": "江",
+            "color": "#e08a52",
+            "hp": {
+              "base": 105,
+              "per_level": 28
+            },
+            "damage": {
+              "base": 14,
+              "per_level": 3.5
+            },
+            "interval": 0.7,
+            "speed": 230,
+            "duration": {
+              "base": 11,
+              "per_level": 1
+            },
+            "reach": 60,
+            "scale": 0.78,
+            "max_active": 8,
+            "hold_offset": 56,
+            "pierce": 0.25
+          }
+        },
+        {
+          "op": "fx_ring",
+          "pos": "wall_hero",
+          "r0": 14,
+          "r1": 96,
+          "color": {
+            "color": "#ffb070",
+            "alpha": 0.8
+          },
+          "life": 0.4,
+          "width": 4
+        },
+        {
+          "op": "fx_text",
+          "pos": "wall_hero",
+          "offset": [
+            0,
+            -82
+          ],
+          "text": "江东子弟!",
+          "color": {
+            "color": "#ffc28a",
+            "alpha": 0.95
+          },
+          "size": 19,
+          "life": 1.0,
+          "rise": -30,
+          "serif": true
+        },
+        {
+          "op": "sound",
+          "name": "horn",
+          "volume_db": -14,
+          "pitch": 1.3
+        }
+      ]
+    }
+  },
+  {
+    "id": "liu_bei",
+    "name": "刘备",
+    "title": "桃园义从",
+    "glyph": "刘",
+    "visual": "liu_bei",
+    "role": "summon",
+    "accent": "#6fbf8f",
+    "desc": "仁义感召，召来弓义从在城前放箭",
+    "recruit_cost": {
+      "gold": 940
+    },
+    "upgrade_base": {
+      "gold": 240
+    },
+    "upgrade_growth": 1.2,
+    "max_level": 0,
+    "unlock": {
+      "wave": 7
+    },
+    "look": {
+      "robe": "#3f7a5a",
+      "trim": "#f0cf7a",
+      "cape": "#2f5a44",
+      "hat": "crown",
+      "beard": "short",
+      "weapon": "sword",
+      "weapon_color": "#dfe7ea"
+    },
+    "ability": {
+      "cooldown": 10.0,
+      "requires_hit": false,
+      "actions": [
+        {
+          "op": "summon",
+          "count": 2,
+          "unit": {
+            "kind": "ranged",
+            "name": "弓义从",
+            "glyph": "义",
+            "color": "#7fd0a0",
+            "hp": {
+              "base": 80,
+              "per_level": 20
+            },
+            "damage": {
+              "base": 22,
+              "per_level": 6
+            },
+            "interval": 0.95,
+            "speed": 180,
+            "duration": {
+              "base": 16,
+              "per_level": 1
+            },
+            "reach": 0,
+            "scale": 0.76,
+            "max_active": 6,
+            "range_x": 660,
+            "pierce": 0.2
+          }
+        },
+        {
+          "op": "fx_ring",
+          "pos": "wall_hero",
+          "r0": 14,
+          "r1": 96,
+          "color": {
+            "color": "#a8e6c0",
+            "alpha": 0.8
+          },
+          "life": 0.4,
+          "width": 4
+        },
+        {
+          "op": "fx_text",
+          "pos": "wall_hero",
+          "offset": [
+            0,
+            -82
+          ],
+          "text": "桃园义从!",
+          "color": {
+            "color": "#b8f0d0",
+            "alpha": 0.95
+          },
+          "size": 19,
+          "life": 1.0,
+          "rise": -30,
+          "serif": true
+        },
+        {
+          "op": "sound",
+          "name": "bow",
+          "volume_db": -14,
+          "pitch": 1.1
+        }
       ]
     }
   }

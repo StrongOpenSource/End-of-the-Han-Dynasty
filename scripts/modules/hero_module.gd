@@ -5,6 +5,8 @@ extends RefCounted
 
 var db: ContentDB
 var currencies: CurrencyModule
+## Optional garrison service: newly recruited heroes take the first free wall slot.
+var castle: CastleModule = null
 
 
 func _init(content_db: ContentDB, currency_module: CurrencyModule) -> void:
@@ -84,6 +86,8 @@ func buy(state: RunState, id: String) -> Dictionary:
 	var was: int = state.hero_level_of(id)
 	currencies.spend(state, paid, "hero:" + id)
 	state.heroes[id] = was + 1
+	if was == 0 and castle != null:
+		castle.assign(state, id)
 	return {"ok": true, "recruited": was == 0, "level": was + 1, "cost": paid}
 
 

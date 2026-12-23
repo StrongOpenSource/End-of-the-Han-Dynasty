@@ -11,6 +11,8 @@ var currencies: Dictionary = {}
 var total_earned: Dictionary = {}
 var upgrades: Dictionary = {}
 var heroes: Dictionary = {}
+## 主城将位：下标 = 将位编号，值 = 武将 id（空字符串表示空缺）。由 CastleModule 维护。
+var garrison: Array = []
 var kills: int = 0
 var flags: Dictionary = {}
 var fired_events: Dictionary = {}
@@ -36,6 +38,8 @@ func _init(content_db: ContentDB = null) -> void:
 		upgrades[id] = 0
 	for id in db.hero_order:
 		heroes[id] = 0
+	for _i in db.wall_hero_spots.size():
+		garrison.append("")
 	castle_hp = wall_max_hp()
 
 
@@ -206,6 +210,7 @@ func to_dict() -> Dictionary:
 		"total_earned": total_earned.duplicate(true),
 		"upgrades": upgrades.duplicate(true),
 		"heroes": heroes.duplicate(true),
+		"garrison": garrison.duplicate(),
 		"kills": kills,
 		"flags": flags.duplicate(true),
 		"fired_events": fired_events.duplicate(true),
@@ -249,6 +254,32 @@ static func from_dict(data: Dictionary, content_db: ContentDB = null) -> RunStat
 	if hs is Dictionary:
 		for id in rs.db.hero_order:
 			rs.heroes[id] = maxi(0, int((hs as Dictionary).get(id, 0)))
+
+	# Garrison slots: explicit array in current saves; legacy saves place every recruited
+	# hero on the first free slots so old runs keep their defenders on the wall.
+	var n_slots: int = rs.db.wall_hero_spots.size()
+	rs.garrison.clear()
+	var gar: Variant = data.get("garrison", null)
+	if gar is Array:
+		var gar_arr: Array = gar as Array
+		var seen: Dictionary = {}
+		for i in n_slots:
+			var hid: String = ""
+			if i < gar_arr.size() and gar_arr[i] is String:
+				hid = String(gar_arr[i])
+			if hid != "" and (not rs.db.heroes.has(hid) or rs.hero_level_of(hid) <= 0 or seen.has(hid)):
+				hid = ""
+			if hid != "":
+				seen[hid] = true
+			rs.garrison.append(hid)
+	else:
+		for _i in n_slots:
+			rs.garrison.append("")
+		var cursor: int = 0
+		for id in rs.db.hero_order:
+			if rs.hero_level_of(id) > 0 and cursor < n_slots:
+				rs.garrison[cursor] = id
+				cursor += 1
 
 	rs.flags = _sanitize_dict(data.get("flags", {}))
 	rs.fired_events = _sanitize_dict(data.get("fired_events", {}))

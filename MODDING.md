@@ -146,7 +146,8 @@ content/*.json  +  mods/<模组>/content/*.json
 ```json
 {
   "id": "zhang_fei", "name": "张飞", "title": "燕人怒吼", "glyph": "张",
-  "visual": "zhang_fei", "accent": "#d85c4a", "desc": "每5秒怒吼，震伤并眩晕近身敌军",
+  "visual": "zhang_fei", "role": "attack", "accent": "#d85c4a",
+  "desc": "每5秒怒吼，震伤并眩晕近身敌军",
   "recruit_cost": {"gold": 240}, "upgrade_base": {"gold": 110},
   "upgrade_growth": 1.18, "max_level": 0, "unlock": {"wave": 1},
   "ability": {
@@ -159,7 +160,10 @@ content/*.json  +  mods/<模组>/content/*.json
 - 0 级未招募；首次购买花 `recruit_cost` 变为 1 级；之后每级花 `upgrade_base × upgrade_growth ^ (等级 - 1)`。
 - `ability.cooldown` 秒自动施放一次；`requires_hit: true` 时只有命中敌人才进入冷却（否则冷却立即回满、下帧重试）；`false` 为定时型（如华佗）。
 - `visual` 决定墙上立绘：内置 `zhang_fei` / `zhao_yun` / `huang_zhong` / `zhuge_liang` / `hua_tuo`；**未知值自动使用通用造型**（按 `accent` 上色 + `glyph` 胸字），所以新武将不画图也能直接上场。
-- 墙上站位按 `hero_order` 自动在 `config.hero_spots` 的区间内均分，新增武将无需调坐标。
+- `role`：`attack`（攻击）/ `buff`（增益）/ `summon`（召唤）/ `support`（辅助），缺省 `attack`。用于武将卡上的角色标签，不限制技能类型。
+- `look`（可选）：数据驱动的通用立绘外观 `{"robe", "trim", "cape", "hat", "beard", "weapon", "weapon_color"}`，没有内置 `visual` 时按此绘制长袍、头饰、胡须与武器（`hat`: band/helmet/taoist/bun/lord/twin_bun/scholar/crown；`beard`: none/short/long/white；`weapon`: bow/blade/staff/fan/sword/scroll/gourd/spear）。省略时退回 `accent` + `glyph` 通用造型。
+- **被动光环武将**：`ability.passive: true` 时 `actions` 可为空，改为提供 `aura` 数组，每条为 `{"stat", "add" / "add_per_level", "mul" / "mul_per_level", "min", "max"}`。光环只在该武将上阵（在 `state.garrison` 中）时生效，多条同类效果先累加 `add`、再累乘 `mul` 并夹在 `min` / `max` 之间。目前支持的 `stat`：`archer_damage`、`archer_crit_chance`、`hero_cooldown`。
+- 上阵与将位：主城有固定数量的将位（`config.hero_slots.positions`），`state.garrison` 与将位一一对应。招募时自动填入首个空位；将位已满则进入后备，可在武将卡上点击「上阵 / 下阵」或点击城墙将位调整。`CastleModule`（`scripts/modules/castle_module.gd`）负责上阵、下阵、换位、后备名单与光环汇总，新增武将无需手动改坐标。
 
 ### 4.4 `enemies.json` — 敌人与首领
 
@@ -319,7 +323,7 @@ content/*.json  +  mods/<模组>/content/*.json
 - `layout`：`view_w`、`view_h`、`hud_top_h`、`panel_top_y`、`ground_y`、`wall_x`、`wall_top_y`、`hero_x`、`spawn_x`（同时驱动背景、城墙、站位与 HUD 底栏高度）。
 - `main_hero`：主将 `name`、`glyph`、`revive_time`、`cleave_targets`、`pierce`、`reach`、`block_offset`、`attack_from_x`。
 - `archers`：`count`、`range_x`、`spots`（弓手站位；数量与站位不一致时自动按 `count` 均分）。
-- `hero_spots`：墙上武将站位区间 `start_x` / `end_x` / `y` / `max_spacing`，按武将数量自动均分。
+- `hero_slots.positions`：城墙将位坐标数组 `[[x, y], ...]`，下标即 `state.garrison` 的槽位下标（基础内容为 15 个：上排 8 个 y=342，下排 7 个 y=448 并绕开城门拱洞）。省略时回退为同样的两层木台 15 个默认将位。
 - `base_stats`：所有强化的基础属性（`wall_max_hp`、`archer_damage`、`archer_interval`、`archer_crit_chance`、`archer_crit_mult`、`archer_pierce`、`hero_max_hp`、`hero_damage`、`hero_interval`）。新增强化只能引用这里已有的属性名。
 - `early_call`：`base` + `per_second` × 剩余备战秒数。
 
@@ -380,9 +384,13 @@ content/*.json  +  mods/<模组>/content/*.json
 | | `damage_chain` | `band`, `max_targets`, `x_tolerance`, `damage`, `pierce`, `source`（沿一列贯穿） |
 | | `talisman` | `target`(densest/front), `radius`, `damage`, `pierce`, `burn_dps`, `burn_time`, `source`, `sound`, `volume_db`, `pitch`, `text`, `impact_color`, `impact_sound` |
 | | `fire_zone` | `target`, `radius`, `max_x`, `offset`, `duration`, `total`, `pierce`, `burn_ratio`, `burn_time`, `tick_interval` |
+| | `arrow_volley` | `count`, `range_x`, `damage`, `pierce`, `from`, `from_offset`, `source`, `sound`, `volume_db`, `pitch`（对射程内最前的 `count` 个敌人各射一箭，箭矢追踪命中） |
+| | `chain_lightning` | `targets`, `jump_radius`, `damage`, `pierce`, `falloff`, `stun`, `color`, `width`, `life`, `from`, `from_offset`, `source`（从最前敌人起在附近敌人间跳跃，每跳伤害乘 `falloff`，命中可附带眩晕） |
+| | `arcane_burst` | `target`(densest/front), `radius`, `max_x`, `offset`, `damage`, `pierce`, `slow`, `slow_time`, `source`（范围伤害并施加减速，减速同时降低移动与攻击频率） |
+| 召唤 | `summon` | `count`, `from`, `unit`：`kind`(melee/ranged), `name`, `glyph`, `color`, `hp`, `damage`, `interval`, `speed`, `duration`, `reach`, `scale`, `max_active`, `hold_offset`, `range_x`, `pierce`（数值支持 `{base, per_level}` 成长；近战小兵前出拦截，远程小兵在主将身后射击，受 `duration` 与 `max_active` 限制） |
 | 治疗 | `heal_wall` | `flat`, `ratio`（× 城墙上限） |
 | | `heal_hero` | `flat`, `percent`（× 主将上限） |
-| 增益 | `buff` | `kind: "arrow_rain"`：`time`, `rate`, `extra_interval`, `extra_start`；`kind: "drum"`：`time`, `dmg_mult`, `speed_mult` |
+| 增益 | `buff` | `kind: "arrow_rain"`：`time`, `rate`, `extra_interval`, `extra_start`；`kind: "drum"`：`time`, `dmg_mult`, `speed_mult`；`kind: "rally"`：`time`, `dmg_mult`, `speed_mult`（全军伤害与攻速增益）；`kind: "haste"`：`time`, `speed_mult`, `cd_mult`（攻速提升并缩短武将技能冷却）。`rally` / `haste` 与战鼓、箭雨彼此叠乘 |
 | 特效 | `fx_ring` | `pos`, `offset`, `r0`, `r1`, `color`, `life`, `width` |
 | | `fx_streak` | `from`, `from_offset`, `to`, `to_offset`, `color`, `width`, `life` |
 | | `fx_text` | `pos`, `offset`, `text`, `color`, `size`, `life`, `rise`, `gravity`, `serif` |
@@ -456,7 +464,7 @@ mods/example_mod/
 ### 6.4 模组能力边界
 
 - 可以：新增/覆盖/删除任何内容表记录、新增关卡、改写事件规则、用声明式动作组合新技能、用 `config.json` 覆盖布局与基础数值（深合并）。
-- 需要改代码：全新的动作类型（在 `ActionRunner` 加 `_op_*` 并登记 `KNOWN_OPS`）、全新的触发器（`EventEngine.KNOWN_TRIGGERS` + `main.gd` 里 `emit_event`）、全新的条件类型（`EventEngine.KNOWN_CONDITIONS` + `_eval_condition`）、全新的敌人/武将专属绘制造型（`enemy.gd` / `castle_view.gd`）。
+- 需要改代码：全新的动作类型（在 `ActionRunner` 加 `_op_*` 并登记 `KNOWN_OPS`）、全新的触发器（`EventEngine.KNOWN_TRIGGERS` + `main.gd` 里 `emit_event`）、全新的条件类型（`EventEngine.KNOWN_CONDITIONS` + `_eval_condition`）、全新的敌人/武将专属绘制造型（`enemy.gd` / `castle_view.gd`，普通武将可直接用 `look` 字典拼装外观，无需改代码）。
 
 ---
 

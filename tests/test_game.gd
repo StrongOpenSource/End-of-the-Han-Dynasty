@@ -46,6 +46,10 @@ func _initialize() -> void:
 	_test_event_rules()
 	_test_save_continue_flow()
 	_test_game_over_and_restart()
+	_test_castle_garrison()
+	_test_castle_abilities()
+	_test_castle_summons()
+	_test_castle_buffs_and_aura()
 	_test_example_mod()
 	_test_autoplay()
 
@@ -467,6 +471,290 @@ func _test_game_over_and_restart() -> void:
 	_ok(absf(_main.state.castle_hp - _main.state.wall_max_hp()) < 0.001, "continue after defeat full wall")
 
 
+## Starts a clean run with the given heroes recruited (all unlocks open, plenty of gold).
+func _fresh_castle(ids: Array) -> void:
+	_main.start_new_game()
+	_main.state.wave = 10
+	_main.state.gold = 99999
+	for id in ids:
+		_main._on_hero_pressed(String(id))
+
+
+## Spawns a durable test enemy at a specific x position.
+func _place_enemy(x: float, lane: float = 0.0, hp: float = 5000.0) -> Enemy:
+	_main._spawn_enemy("huangjin")
+	var e: Enemy = _main.enemies[_main.enemies.size() - 1]
+	e.position = Vector2(x, _main.db.ground_y + lane)
+	e.max_hp = hp
+	e.hp = hp
+	return e
+
+
+func _test_castle_garrison() -> void:
+	_main.start_new_game()
+	_main.state.wave = 10
+	_main.state.gold = 99999
+	var cm: CastleModule = _main.castle_mod
+	_ok(cm != null, "castle module exists")
+	_eq(cm.slot_count(), 15, "castle has 15 wall slots")
+	_eq(_main.state.garrison.size(), 15, "run state garrison matches slots")
+	_eq(_main.castle.garrison.size(), 15, "castle view mirrors garrison length")
+	var seen_pos: Dictionary = {}
+	for i in cm.slot_count():
+		var p: Vector2 = _main.castle.wall_hero_pos_at(i)
+		_eq(_main.castle.slot_at(p), i, "slot_at resolves slot %d" % i)
+		_ok(not seen_pos.has(p), "slot %d has a unique wall position" % i)
+		seen_pos[p] = true
+	_eq(_main.castle.slot_at(Vector2(700.0, 300.0)), -1, "open ground hits no slot")
+	# Recruiting places the hero on the first empty slot.
+	_main._on_hero_pressed("zhang_fei")
+	_eq(cm.slot_of(_main.state, "zhang_fei"), 0, "first recruit mans slot 0")
+	_eq(String(_main.castle.garrison[0]), "zhang_fei", "castle view updated after recruit")
+	_main._on_hero_pressed("zhao_yun")
+	_eq(cm.slot_of(_main.state, "zhao_yun"), 1, "second recruit mans slot 1")
+	# Toggle to reserve and call back by clicking the vacant slot.
+	_ok(_main.toggle_garrison("zhang_fei"), "toggle_garrison steps hero down")
+	_eq(cm.slot_of(_main.state, "zhang_fei"), -1, "zhang_fei moved to reserve")
+	_eq(cm.reserve_ids(_main.state).size(), 1, "one hero in reserve")
+	_eq(String(_main.castle.garrison[0]), "", "slot 0 is vacant on the wall")
+	_main._on_castle_clicked(_main.castle.wall_hero_pos_at(0))
+	_eq(cm.slot_of(_main.state, "zhang_fei"), 0, "clicking a vacant slot calls the first reserve")
+	# Clicking an occupied slot sends the hero back to reserve.
+	_main._on_castle_clicked(_main.castle.wall_hero_pos_at(0))
+	_eq(cm.slot_of(_main.state, "zhang_fei"), -1, "clicking an occupied slot sends the hero down")
+	# Assigning onto an occupied slot pushes the occupant to reserve.
+	_ok(_main.assign_hero_to_slot("zhang_fei", 1), "assign_hero_to_slot into an occupied slot")
+	_eq(cm.slot_of(_main.state, "zhang_fei"), 1, "zhang_fei takes slot 1")
+	_eq(cm.slot_of(_main.state, "zhao_yun"), -1, "displaced occupant drops to reserve")
+	_eq(cm.reserve_ids(_main.state).size(), 1, "reserve still holds one hero")
+	_ok(_main.assign_hero_to_slot("zhao_yun", 0), "reserve hero refills vacant slot 0")
+	_eq(cm.slot_of(_main.state, "zhao_yun"), 0, "zhao_yun back at slot 0")
+	_eq(cm.reserve_ids(_main.state).size(), 0, "no reserves left")
+	# Invalid slots are refused.
+	_ok(not _main.castle_mod.assign(_main.state, "zhao_yun", 99), "out-of-range slot refused")
+	# Recruit the rest: all 15 slots end up filled by distinct heroes.
+	for id in _main.db.hero_order:
+		if _main.state.hero_level_of(id) <= 0:
+			_main._on_hero_pressed(id)
+	_eq(cm.garrisoned_ids(_main.state).size(), 15, "all 15 recruited heroes man the wall")
+	_eq(cm.reserve_ids(_main.state).size(), 0, "no reserve when the wall is full")
+	var unique: Dictionary = {}
+	for id in cm.garrisoned_ids(_main.state):
+		unique[id] = true
+	_eq(unique.size(), 15, "each hero occupies exactly one slot")
+	# Unassigning frees the slot; auto_garrison refills it.
+	var free_slot: int = cm.slot_of(_main.state, "gan_ning")
+	_ok(free_slot >= 0, "gan_ning has a slot")
+	_ok(cm.unassign(_main.state, "gan_ning"), "unassign succeeds")
+	_eq(cm.first_empty_slot(_main.state), free_slot, "unassign frees the hero's slot")
+	cm.auto_garrison(_main.state)
+	_eq(cm.slot_of(_main.state, "gan_ning"), free_slot, "auto_garrison refills the empty slot")
+	# Garrison (including a deliberate reserve) survives save + continue.
+	_main.start_new_game()
+	_main.state.wave = 10
+	_main.state.gold = 99999
+	_main._on_hero_pressed("zhang_fei")
+	_main._on_hero_pressed("cao_cao")
+	_main._on_hero_pressed("zuo_ci")
+	_main.toggle_garrison("cao_cao")
+	_ok(not cm.is_garrisoned(_main.state, "cao_cao"), "cao_cao is a reserve before saving")
+	_main.save_current()
+	_main.return_to_title()
+	_main.continue_game()
+	_eq(_main.game_state, "playing", "continue resumes after garrison test")
+	_eq(_main.state.garrison.size(), 15, "continue restores garrison length")
+	_eq(_main.castle_mod.slot_of(_main.state, "zhang_fei"), 0, "continue restores zhang_fei's slot")
+	_eq(_main.castle_mod.slot_of(_main.state, "zuo_ci"), 2, "continue restores zuo_ci's slot")
+	_eq(_main.castle_mod.slot_of(_main.state, "cao_cao"), -1, "continue keeps cao_cao in reserve")
+	_ok(String(_main.castle.garrison[0]) == "zhang_fei" and String(_main.castle.garrison[1]) == "", "castle view mirrors restored garrison")
+	# A new recruit fills the empty slot instead of displacing the reserve hero.
+	_main._on_hero_pressed("gan_ning")
+	_eq(_main.castle_mod.slot_of(_main.state, "gan_ning"), 1, "new recruit fills empty slot 1")
+	_eq(_main.castle_mod.slot_of(_main.state, "cao_cao"), -1, "reserve hero stays in reserve")
+
+
+func _test_castle_abilities() -> void:
+	# 甘宁「锦帆夜袭」: one arrow at each of the front-most enemies in range.
+	_fresh_castle(["gan_ning"])
+	var targets: Array[Enemy] = []
+	for i in 5:
+		targets.append(_place_enemy(640.0 - float(i) * 22.0, float(i) * 4.0 - 8.0))
+	var proj_before: int = _main.projectiles.size()
+	_ok(_main._trigger_hero_ability("gan_ning", 1), "gan_ning arrow_volley fires")
+	_eq(_main.projectiles.size(), proj_before + 3, "arrow_volley launches 3 arrows")
+	var hp_before: Array = []
+	for e in targets:
+		hp_before.append(e.hp)
+	var t: float = 0.0
+	while t < 1.2:
+		_main._step(0.05)
+		_main.fx.update_fx(0.05)
+		t += 0.05
+	var damaged: int = 0
+	for i in targets.size():
+		var e: Enemy = targets[i]
+		if not is_instance_valid(e) or not e.alive or e.hp < float(hp_before[i]):
+			damaged += 1
+	_eq(damaged, 3, "arrow_volley hits the 3 front-most enemies")
+
+	# 于吉「太平雷法」: chain lightning jumps across nearby enemies with falloff + stun.
+	_fresh_castle(["yu_ji"])
+	var chain: Array[Enemy] = []
+	for i in 4:
+		chain.append(_place_enemy(600.0 - float(i) * 30.0, 0.0))
+	_ok(_main._trigger_hero_ability("yu_ji", 1), "yu_ji chain_lightning fires")
+	var hit_count: int = 0
+	for e in chain:
+		if e.hp < 5000.0:
+			hit_count += 1
+	_eq(hit_count, 4, "chain_lightning jumps through 4 targets")
+	var dmg_first: float = 5000.0 - chain[3].hp
+	var dmg_last: float = 5000.0 - chain[0].hp
+	_ok(dmg_first > dmg_last and dmg_last > 0.0, "chain_lightning damage falls off on each jump (%.1f -> %.1f)" % [dmg_first, dmg_last])
+	for e in chain:
+		_ok(e.stun_timer > 0.3, "chain_lightning stuns every target it hits")
+
+	# 貂蝉「倾城」: arcane burst damages + slows a clustered group, sparing distant enemies.
+	_fresh_castle(["diao_chan"])
+	var cluster: Array[Enemy] = []
+	for i in 3:
+		cluster.append(_place_enemy(600.0, float(i) * 12.0 - 12.0))
+	var far_enemy: Enemy = _place_enemy(800.0, 0.0)
+	_ok(_main._trigger_hero_ability("diao_chan", 1), "diao_chan arcane_burst fires")
+	for e in cluster:
+		_ok(e.hp < 5000.0, "arcane_burst damages clustered enemy")
+		_ok(e.slow_timer > 0.0 and absf(e.slow_factor - 0.5) < 0.001, "arcane_burst slows clustered enemy to half speed")
+		_ok(absf(e.slow_multiplier() - 0.5) < 0.001, "slowed enemy reports the slow multiplier")
+	_ok(far_enemy.hp >= 5000.0 and far_enemy.slow_timer <= 0.0, "arcane_burst spares enemies outside its radius")
+	# Slow wears off as the enemy ticks.
+	cluster[0].slow_timer = 0.01
+	cluster[0].position.x = 600.0
+	_main._update_enemies(0.05)
+	_ok(cluster[0].slow_timer <= 0.0 and absf(cluster[0].slow_multiplier() - 1.0) < 0.001, "slow expires and speed returns to normal")
+
+
+func _test_castle_summons() -> void:
+	# 左慈「撒豆成兵」: two melee talisman soldiers march out and cut down the front enemy.
+	_fresh_castle(["zuo_ci"])
+	_eq(_main.minions.size(), 0, "no minions before summoning")
+	var foe: Enemy = _place_enemy(470.0, 0.0)
+	_ok(_main._trigger_hero_ability("zuo_ci", 1), "zuo_ci summon fires")
+	_eq(_main.minions.size(), 2, "zuo_ci summons 2 talisman soldiers")
+	for m in _main.minions:
+		_eq(m.owner_id, "zuo_ci", "minion owner recorded")
+		_eq(m.kind, "melee", "zuo_ci soldiers are melee")
+		_eq(m.display_name, "符兵", "zuo_ci soldier name")
+		_ok(m.alive and m.life > 10.0, "zuo_ci soldier alive with full duration")
+		_eq(m.get_parent(), _main.units_root, "minion parented under the units root")
+	var foe_hp_before: float = foe.hp
+	var t: float = 0.0
+	while t < 3.0:
+		_main._update_minions(0.05)
+		t += 0.05
+	_ok(foe.hp < foe_hp_before, "melee minions march out and damage the front enemy (%.0f -> %.0f)" % [foe_hp_before, foe.hp])
+	_ok(_main.minions[0].position.x > _main.db.wall_x + 16.0, "melee minions advance from the wall")
+	# max_active cap: repeated summons never exceed 8 active soldiers.
+	for i in 6:
+		_main._trigger_hero_ability("zuo_ci", 1)
+	var active_zuo: int = 0
+	for m in _main.minions:
+		if m.alive and m.owner_id == "zuo_ci":
+			active_zuo += 1
+	_eq(active_zuo, 8, "zuo_ci active soldiers capped at max_active 8")
+	# Duration expiry: soldiers fade out and are removed from the roster.
+	var doomed: Minion = _main.minions[0]
+	doomed.life = 0.02
+	_main._update_minions(0.05)
+	_ok(not doomed.alive, "expired minion is marked dead")
+	_ok(not _main.minions.has(doomed), "expired minion removed from roster")
+
+	# 孙策「江东子弟」: three fast melee retainers.
+	_fresh_castle(["sun_ce"])
+	_ok(_main._trigger_hero_ability("sun_ce", 1), "sun_ce summon fires")
+	_eq(_main.minions.size(), 3, "sun_ce summons 3 retainers")
+	for m in _main.minions:
+		_eq(m.owner_id, "sun_ce", "sun_ce owner recorded")
+		_eq(m.kind, "melee", "sun_ce retainers are melee")
+		_eq(m.display_name, "江东子弟", "sun_ce retainer name")
+
+	# 刘备「桃园义从」: two ranged archers that hold behind the main hero and shoot.
+	_fresh_castle(["liu_bei"])
+	var mark: Enemy = _place_enemy(620.0, 0.0)
+	var proj_before: int = _main.projectiles.size()
+	_ok(_main._trigger_hero_ability("liu_bei", 1), "liu_bei summon fires")
+	_eq(_main.minions.size(), 2, "liu_bei summons 2 archer retainers")
+	for m in _main.minions:
+		_eq(m.kind, "ranged", "liu_bei retainers are ranged")
+		_eq(m.display_name, "弓义从", "liu_bei retainer name")
+	var t2: float = 0.0
+	while t2 < 1.0:
+		_main._update_minions(0.05)
+		t2 += 0.05
+	_ok(_main.projectiles.size() > proj_before, "ranged minions shoot at enemies in range")
+	var m0: Minion = _main.minions[0]
+	var hero_block_x: float = _main.db.hero_x + float(_main.db.main_hero.get("block_offset", 46.0))
+	var expected_home: float = maxf(_main.db.wall_x + 14.0, hero_block_x - 26.0 - m0.hold_offset)
+	_ok(absf(m0.position.x - expected_home) < 6.0, "ranged minion advances to its firing line (%.1f vs %.1f)" % [m0.position.x, expected_home])
+	_ok(is_instance_valid(mark) and mark.alive, "target enemy still alive after ranged volley")
+
+
+func _test_castle_buffs_and_aura() -> void:
+	# 曹操「乱世奸雄」: team-wide damage + attack-speed rally.
+	_fresh_castle(["cao_cao"])
+	_eq(_main._damage_mult(), 1.0, "no damage buff before rally")
+	_ok(_main._trigger_hero_ability("cao_cao", 1), "cao_cao rally fires")
+	_ok(_main.rally_timer > 5.0, "rally timer active")
+	_ok(absf(_main.rally_damage_mult - 1.28) < 0.001, "rally damage mult 1.28 at level 1 (1.25 + 0.03)")
+	_ok(absf(_main.rally_speed_mult - 1.20) < 0.001, "rally speed mult 1.20 at level 1 (1.18 + 0.02)")
+	_ok(absf(_main._damage_mult() - 1.28) < 0.001, "rally multiplies team damage")
+	_ok(absf(_main._speed_mult() - 1.20) < 0.001, "rally multiplies team attack speed")
+	_main._step(0.05)
+	_ok(_main.rally_timer < 6.0, "rally timer counts down")
+	_main.rally_timer = 0.0
+	_ok(absf(_main._damage_mult() - 1.0) < 0.001, "damage mult returns to 1 after rally ends")
+
+	# 小乔「天香」: attack-speed surge that also shortens hero cooldowns.
+	_fresh_castle(["xiao_qiao"])
+	_ok(_main._trigger_hero_ability("xiao_qiao", 1), "xiao_qiao haste fires")
+	_ok(_main.haste_timer > 4.0, "haste timer active")
+	_ok(absf(_main.haste_speed_mult - 1.65) < 0.001, "haste speed mult 1.65 at level 1 (1.6 + 0.05)")
+	_ok(absf(_main._speed_mult() - 1.65) < 0.001, "haste multiplies team attack speed")
+	_ok(absf(_main._cd_mult() - 0.63) < 0.001, "haste shortens hero cooldowns to 0.63x (0.65 - 0.02)")
+	_main.haste_timer = 0.0
+	_ok(absf(_main._cd_mult() - 1.0) < 0.001, "cooldown mult returns to 1 after haste ends")
+	# Timed buffs stack multiplicatively with each other and with 战鼓.
+	_main.drum_timer = 5.0
+	_main.rally_timer = 5.0
+	_main.haste_timer = 5.0
+	_ok(absf(_main._damage_mult() - _main.drum_damage_mult * _main.rally_damage_mult) < 0.001, "drum and rally stack on damage")
+	_ok(absf(_main._speed_mult() - _main.drum_speed_mult * _main.rally_speed_mult * _main.haste_speed_mult) < 0.001, "drum, rally and haste stack on speed")
+
+	# 荀彧「王佐之才」: passive aura buffs archers and shortens hero cooldowns.
+	_fresh_castle(["xun_yu"])
+	var cm: CastleModule = _main.castle_mod
+	var base_dmg: float = _main.state.archer_damage()
+	var base_crit: float = _main.state.archer_crit_chance()
+	_ok(absf(_main._archer_damage_value() - base_dmg * 1.12) < 0.01, "xun_yu aura raises archer damage by 12%")
+	_ok(absf(_main._archer_crit_value() - clampf(base_crit + 0.06, 0.0, 1.0)) < 0.001, "xun_yu aura adds 6% archer crit")
+	_ok(absf(cm.aura_value(_main.state, "hero_cooldown", 1.0) - 0.90) < 0.001, "xun_yu aura cuts hero cooldown to 0.90x")
+	var auras: Dictionary = cm.aura_stats(_main.state)
+	_ok(auras.has("archer_damage") and auras.has("archer_crit_chance") and auras.has("hero_cooldown"), "aura stats list all three buffs")
+	# Passive heroes never roll an active cooldown.
+	_main.hero_timers.erase("xun_yu")
+	_main._update_wall_heroes(0.05)
+	_ok(not _main.hero_timers.has("xun_yu"), "passive hero skipped by active cooldown loop")
+	# Levelling the aura hero strengthens the buff.
+	_main._on_hero_pressed("xun_yu")
+	_eq(_main.state.hero_level_of("xun_yu"), 2, "xun_yu upgraded to level 2")
+	_ok(absf(_main._archer_damage_value() - base_dmg * 1.14) < 0.01, "level 2 aura raises archer damage to 1.14x")
+	_ok(absf(cm.aura_value(_main.state, "hero_cooldown", 1.0) - 0.885) < 0.001, "level 2 aura cuts hero cooldown to 0.885x")
+	# Stepping the hero down removes the aura.
+	_ok(_main.toggle_garrison("xun_yu"), "toggle xun_yu off the wall")
+	_ok(absf(_main._archer_damage_value() - base_dmg) < 0.001, "archer damage reverts when xun_yu leaves the wall")
+	_ok(absf(_main._archer_crit_value() - base_crit) < 0.001, "archer crit reverts when xun_yu leaves the wall")
+	_ok(cm.aura_stats(_main.state).is_empty(), "no aura stats without garrisoned aura heroes")
+
+
 func _test_example_mod() -> void:
 	# Return to title, enable the bundled example mod, reload content.
 	_main.return_to_title()
@@ -480,13 +768,13 @@ func _test_example_mod() -> void:
 	_ok(_main.visuals.has_sprite("taishi_ci"), "example mod provides the taishi_ci sprite visual")
 	_ok(_main.visuals.has_sprite("huangjin"), "built-in enemies use sprite sheets")
 	_ok(not _main.visuals.has_sprite("zhang_jiao"), "bosses without a visual record keep vector art")
-	_eq(_main.heroes.order().size(), 6, "6 heroes with mod")
+	_eq(_main.heroes.order().size(), 16, "16 heroes with mod")
 	_eq(_main.skills.order().size(), 4, "4 skills still")
 	_eq(_main.events.order().size() if false else _main.db.event_order.size(), 10, "10 events with mod")
 	var hud: GameHUD = _main.hud
 	_ok(hud._currency_labels.has("merit"), "hud rebuilt merit label")
 	_ok(hud._hero_cards.has("taishi_ci"), "hud rebuilt taishi_ci card")
-	_eq(hud._hero_cards.size(), 6, "hud hero cards 6")
+	_eq(hud._hero_cards.size(), 16, "hud hero cards 16")
 	_ok(hud._title_notice_list.get_child_count() >= 7, "title board includes mod notice")
 	_eq(_main.notices.title_notices().size(), 4, "4 title notices with mod")
 	# Start a run with the mod active.
@@ -544,6 +832,27 @@ func _test_example_mod() -> void:
 		_main.fx.update_fx(0.05)
 		t += 0.05
 	_ok(_main.game_state == "playing" or _main.game_state == "game_over", "combat stable with mod hero")
+	# Full wall: with all 15 base heroes recruited, a 16th hero (from the mod) waits in reserve
+	# until a slot is freed, then deploys into it.
+	_main.start_new_game()
+	_main.state.wave = 10
+	_main.state.gold = 99999
+	_main.state.currencies["merit"] = 10
+	for id in _main.db.hero_order:
+		if id != "taishi_ci" and _main.state.hero_level_of(id) <= 0:
+			_main._on_hero_pressed(id)
+	_eq(_main.castle_mod.garrisoned_ids(_main.state).size(), 15, "base wall full with 15 heroes")
+	_eq(_main.castle_mod.reserve_ids(_main.state).size(), 0, "no base hero left in reserve")
+	_main._on_hero_pressed("taishi_ci")
+	_eq(_main.state.hero_level_of("taishi_ci"), 1, "taishi_ci recruited even with a full wall")
+	_eq(_main.castle_mod.reserve_ids(_main.state).size(), 1, "taishi_ci waits in reserve on a full wall")
+	_ok(_main.castle_mod.reserve_ids(_main.state).has("taishi_ci"), "reserve lists taishi_ci")
+	_ok(not _main.toggle_garrison("taishi_ci"), "cannot deploy taishi_ci while the wall is full")
+	_ok(_main.toggle_garrison("zhang_fei"), "step zhang_fei down to free slot 0")
+	_ok(_main.toggle_garrison("taishi_ci"), "taishi_ci deploys into the freed slot")
+	_eq(_main.castle_mod.slot_of(_main.state, "taishi_ci"), 0, "taishi_ci takes the freed slot 0")
+	_eq(_main.castle_mod.reserve_ids(_main.state).size(), 1, "zhang_fei is now the reserve")
+	_main.return_to_title()
 	# Disable the mod again; content and HUD revert cleanly.
 	_main.return_to_title()
 	ModLoader.set_enabled("example_mod", false)
@@ -595,4 +904,4 @@ func _test_autoplay() -> void:
 	_eq(_main.game_state, "title", "returns to title after autoplay")
 	ModLoader.set_enabled("example_mod", false)
 	_main.reload_content()
-	_eq(_main.db.hero_order.size(), 5, "base heroes restored for clean exit")
+	_eq(_main.db.hero_order.size(), 15, "base heroes restored for clean exit")

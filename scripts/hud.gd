@@ -17,6 +17,7 @@ signal mute_toggle_requested
 signal next_wave_requested
 signal upgrade_pressed(id: String)
 signal hero_pressed(id: String)
+signal garrison_pressed(id: String)
 signal skill_pressed(id: String)
 signal mods_reload_requested
 
@@ -31,6 +32,7 @@ var db: ContentDB = null
 var currencies: CurrencyModule = null
 var upgrades: UpgradeModule = null
 var heroes: HeroModule = null
+var castle_mod: CastleModule = null
 var skills: SkillModule = null
 var enemies_mod: EnemyModule = null
 var stages: StageModule = null
@@ -63,6 +65,7 @@ var _boss_bar: ProgressBar
 var _bottom_panel: PanelContainer
 var _tab_upgrades: Button
 var _tab_heroes: Button
+var _cards_scroll: ScrollContainer
 var _cards_row: HBoxContainer
 var _upgrade_cards: Dictionary = {}
 var _hero_cards: Dictionary = {}
@@ -128,7 +131,9 @@ func _ready() -> void:
 func _init_modules() -> void:
 	currencies = CurrencyModule.new(db)
 	upgrades = UpgradeModule.new(db, currencies)
+	castle_mod = CastleModule.new(db)
 	heroes = HeroModule.new(db, currencies)
+	heroes.castle = castle_mod
 	skills = SkillModule.new(db, currencies)
 	enemies_mod = EnemyModule.new(db)
 	stages = StageModule.new(db, enemies_mod)
@@ -311,6 +316,21 @@ func _build_theme() -> Theme:
 	t.set_color("font_hover_color", "SkillButton", Color("#fff6dc"))
 	t.set_color("font_focus_color", "SkillButton", Color("#fff6dc"))
 	t.set_color("font_disabled_color", "SkillButton", Color("#8d8476"))
+
+	# Tiny button inside a hero card ("上阵 / 下阵")
+	_button_styles(
+		"MiniButton",
+		_sb(Color("#2f2a22"), Color("#7a5a35"), 1, 5, 6, 2),
+		_sb(Color("#453a26"), Color("#f0cf7a"), 1, 5, 6, 2),
+		_sb(Color("#1f1a16"), Color("#f0cf7a"), 1, 5, 6, 2),
+		_sb(Color("#1c1820"), Color("#3a3230"), 1, 5, 6, 2),
+		_sb(Color(0, 0, 0, 0), Color("#ffd166"), 2, 5, 6, 2)
+	)
+	t.set_font_size("font_size", "MiniButton", 12)
+	t.set_color("font_color", "MiniButton", Color("#f0d9a8"))
+	t.set_color("font_hover_color", "MiniButton", Color("#fff3d6"))
+	t.set_color("font_pressed_color", "MiniButton", Color("#ffe08a"))
+	t.set_color("font_disabled_color", "MiniButton", Color("#8a8172"))
 
 	# Panels
 	var top_sb := StyleBoxFlat.new()
@@ -601,10 +621,17 @@ func _build_bottom_panel() -> void:
 	_bottom_hint.clip_text = true
 	tab_row.add_child(_bottom_hint)
 
+	_cards_scroll = ScrollContainer.new()
+	_cards_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cards_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_cards_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left.add_child(_cards_scroll)
 	_cards_row = HBoxContainer.new()
 	_cards_row.add_theme_constant_override("separation", 8)
+	_cards_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cards_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.add_child(_cards_row)
+	_cards_scroll.add_child(_cards_row)
 	_rebuild_cards()
 
 	_right_panel = VBoxContainer.new()
@@ -683,7 +710,8 @@ func _on_skill_button(id: String) -> void:
 
 func _make_card(id: String, is_hero: bool) -> Dictionary:
 	var btn := _button("", "CardButton")
-	btn.custom_minimum_size = Vector2(0, 104)
+	# Hero cards keep a fixed width so a full roster scrolls horizontally instead of shrinking.
+	btn.custom_minimum_size = Vector2(128 if is_hero else 0, 104)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	btn.clip_contents = true
@@ -698,8 +726,8 @@ func _make_card(id: String, is_hero: bool) -> Dictionary:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 8)
 	margin.add_theme_constant_override("margin_right", 8)
-	margin.add_theme_constant_override("margin_top", 6)
-	margin.add_theme_constant_override("margin_bottom", 6)
+	margin.add_theme_constant_override("margin_top", 4)
+	margin.add_theme_constant_override("margin_bottom", 4)
 	btn.add_child(margin)
 
 	var vbox := VBoxContainer.new()
@@ -728,7 +756,7 @@ func _make_card(id: String, is_hero: bool) -> Dictionary:
 	var desc_label := _label("", "CardDesc")
 	desc_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_label.custom_minimum_size = Vector2(0, 32)
+	desc_label.custom_minimum_size = Vector2(0, 28)
 	desc_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	desc_label.clip_text = true
 	vbox.add_child(desc_label)
@@ -739,7 +767,17 @@ func _make_card(id: String, is_hero: bool) -> Dictionary:
 	cost_label.clip_text = true
 	vbox.add_child(cost_label)
 
-	return {"button": btn, "glyph": glyph, "name": name_label, "lv": lv_label, "desc": desc_label, "cost": cost_label}
+	var deploy: Button = null
+	if is_hero:
+		deploy = _button("上阵", "MiniButton")
+		deploy.custom_minimum_size = Vector2(0, 18)
+		deploy.focus_mode = Control.FOCUS_NONE
+		deploy.mouse_filter = Control.MOUSE_FILTER_STOP
+		deploy.visible = false
+		deploy.pressed.connect(_on_deploy_button.bind(id))
+		vbox.add_child(deploy)
+
+	return {"button": btn, "glyph": glyph, "name": name_label, "lv": lv_label, "desc": desc_label, "cost": cost_label, "deploy": deploy}
 
 
 func _on_upgrade_card(id: String) -> void:
@@ -748,6 +786,10 @@ func _on_upgrade_card(id: String) -> void:
 
 func _on_hero_card(id: String) -> void:
 	hero_pressed.emit(id)
+
+
+func _on_deploy_button(id: String) -> void:
+	garrison_pressed.emit(id)
 
 
 func _build_title_overlay() -> void:
@@ -896,7 +938,7 @@ func _refresh_title_hint() -> void:
 			parts.append(String(d.get("name", id)))
 		else:
 			parts.append("%s %s" % [String(d.get("name", id)), "/".join(ks)])
-	_title_hint.text = "强化城防 · 招贤纳士 · 施放计策，守住每一波来敌\n弓弩只及近处，主将挡在阵前；城墙破损时优先修缮\n%s  ·  空格 暂停  ·  F 调速" % "  ".join(parts)
+	_title_hint.text = "强化城防 · 招贤布阵 · 施放计策，守住每一波来敌\n弓弩只及近处，主将挡在阵前；城墙破损时优先修缮\n%s  ·  空格 暂停  ·  F 调速" % "  ".join(parts)
 
 
 # =====================================================================
@@ -1320,6 +1362,8 @@ func _switch_tab(index: int) -> void:
 	_tab = index
 	_tab_upgrades.button_pressed = index == 0
 	_tab_heroes.button_pressed = index == 1
+	if _cards_scroll != null:
+		_cards_scroll.scroll_horizontal = 0
 	refresh_cards()
 
 
@@ -1397,13 +1441,21 @@ func refresh_cards() -> void:
 		var lvl2: int = state.hero_level_of(id)
 		var cost2: Dictionary = heroes.cost(state, id)
 		var accent2: Color = db.color_of(String(d2.get("accent", "#f0cf7a")), Palette.GOLD)
+		var garrisoned: bool = lvl2 > 0 and castle_mod != null and castle_mod.is_garrisoned(state, id)
+		var role_text: String = castle_mod.role_label(id) if castle_mod != null else "攻击"
 		(card2["glyph"] as Label).text = String(d2.get("glyph", ""))
 		(card2["glyph"] as Label).add_theme_color_override("font_color", accent2)
 		(card2["name"] as Label).text = String(d2.get("name", id))
 		(card2["lv"] as Label).text = "未招募" if lvl2 <= 0 else "Lv.%d" % lvl2
-		(card2["desc"] as Label).text = "%s：%s" % [String(d2.get("title", "")), String(d2.get("desc", ""))]
+		(card2["desc"] as Label).text = "【%s】%s" % [role_text, String(d2.get("desc", ""))]
 		var cost_label2: Label = card2["cost"]
 		var title_name: String = "%s · %s" % [String(d2.get("name", id)), String(d2.get("title", ""))]
+		var deploy: Button = card2.get("deploy", null)
+		if deploy != null:
+			deploy.visible = lvl2 > 0
+			deploy.text = "下阵" if garrisoned else "上阵"
+			deploy.disabled = (not garrisoned) and castle_mod != null and castle_mod.first_empty_slot(state) < 0
+			deploy.tooltip_text = ("将%s撤下城墙转入后备" % String(d2.get("name", id))) if garrisoned else ("将%s派上城墙将位" % String(d2.get("name", id)))
 		if not heroes.is_unlocked(state, id):
 			cost_label2.text = "未解锁"
 			cost_label2.add_theme_font_size_override("font_size", 14)
@@ -1418,11 +1470,13 @@ func refresh_cards() -> void:
 				cost_label2.text = "升级  %s" % cost_text
 			cost_label2.add_theme_font_size_override("font_size", 15 if cost_text.length() <= 10 else 12)
 			cost_label2.add_theme_color_override("font_color", Palette.GOLD if affordable2 else Color("#d06a5a"))
-			btn2.tooltip_text = "%s（%s）\n%s\n%s：%s" % [title_name, "未招募" if lvl2 <= 0 else "Lv.%d" % lvl2, String(d2.get("desc", "")), "招募" if lvl2 <= 0 else "升级", cost_text]
+			var state_text: String = "未招募" if lvl2 <= 0 else ("在阵" if garrisoned else "后备")
+			btn2.tooltip_text = "%s（%s · %s）\n%s\n%s：%s" % [title_name, role_text, state_text, String(d2.get("desc", "")), "招募" if lvl2 <= 0 else "升级", cost_text]
 	if _tab == 0:
 		_bottom_hint.text = "点击卡牌消耗铜钱升级 · 城墙破损时优先修缮"
 	else:
-		_bottom_hint.text = "招募武将登上城墙，各自施展绝技"
+		var slots: int = castle_mod.slot_count() if castle_mod != null else 0
+		_bottom_hint.text = "招揽武将自动登城 · 「上阵 / 下阵」调整布阵 · 城上可布 %d 人" % slots
 
 
 func _refresh_skills_static() -> void:

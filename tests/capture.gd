@@ -53,6 +53,45 @@ func _initialize() -> void:
 	_advance(0.9)
 	await _shot("03_battle_skills")
 
+	# Full wall of 15 heroes: multi-slot garrison + new abilities (volley, chain lightning,
+	# arcane burst, rally/haste buffs and summoned minions) all firing together.
+	_main.start_new_game()
+	_main.state.wave = 16
+	_main.state.gold = 99999
+	for hid in ["zhang_fei", "zhao_yun", "huang_zhong", "zhuge_liang", "hua_tuo",
+			"gan_ning", "xiahou_dun", "yu_ji", "diao_chan", "cao_cao",
+			"xiao_qiao", "xun_yu", "zuo_ci", "sun_ce", "liu_bei"]:
+		_main._on_hero_pressed(String(hid))
+	_advance(1.8)
+	_main.hud._switch_tab(1)
+	_main.hud.refresh_all()
+	_main._start_wave(16)
+	_advance(6.0)
+	# Guarantee a crowd within reach for the showcase.
+	var extra_spawn: int = 0
+	while _main.enemies.size() < 10 and extra_spawn < 20 and _main.game_state == "playing":
+		_main._spawn_enemy("huangjin")
+		extra_spawn += 1
+	for i in _main.enemies.size():
+		var e: Enemy = _main.enemies[i]
+		if e.alive and e.position.x > 700.0:
+			e.position.x = 540.0 + float(i % 6) * 22.0
+	# Trigger the new abilities in staggered waves so their floating texts do not pile up.
+	for hid in ["zuo_ci", "sun_ce", "liu_bei"]:
+		_main.hero_timers[hid] = 0.0
+	_main._update_wall_heroes(0.05)
+	_advance(0.5)
+	for hid in ["cao_cao", "xiao_qiao"]:
+		_main.hero_timers[hid] = 0.0
+	_main._update_wall_heroes(0.05)
+	_advance(0.45)
+	for hid in ["gan_ning", "yu_ji", "diao_chan"]:
+		_main.hero_timers[hid] = 0.0
+	_main._update_wall_heroes(0.05)
+	_main._step(0.05)
+	_main.fx.update_fx(0.05)
+	await _shot("11_castle_full_wall")
+
 	# Boss wave 10 (Zhang Jiao) with everything active.
 	_main.debug_start(99, true, false)
 	_main._debug_auto_buy = true
@@ -64,6 +103,12 @@ func _initialize() -> void:
 	# Prep phase with the early-call button and the hero recruitment tab.
 	_main.start_new_game()
 	_main.state.gold = 2600
+	_main.state.wave = 6
+	_main._on_hero_pressed("zhang_fei")
+	_main._on_hero_pressed("gan_ning")
+	_main._on_hero_pressed("cao_cao")
+	_main._on_hero_pressed("zuo_ci")
+	_main.toggle_garrison("cao_cao")
 	_main.hud._switch_tab(1)
 	_main.hud.refresh_all()
 	await process_frame

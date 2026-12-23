@@ -17,6 +17,7 @@ var db: ContentDB = null
 var currencies: CurrencyModule = null
 var upgrades: UpgradeModule = null
 var heroes: HeroModule = null
+var castle_mod: CastleModule = null
 var skills: SkillModule = null
 var enemies_mod: EnemyModule = null
 var stages: StageModule = null
@@ -38,6 +39,7 @@ var wave_time: float = 0.0
 var spawn_queue: Array[Dictionary] = []
 var spawn_index: int = 0
 var enemies: Array[Enemy] = []
+var minions: Array[Minion] = []
 var projectiles: Array[Projectile] = []
 var active_boss: Enemy = null
 
@@ -56,6 +58,13 @@ var arrow_rain_extra_interval: float = 0.14
 var drum_timer: float = 0.0
 var drum_damage_mult: float = 1.5
 var drum_speed_mult: float = 1.4
+## Timed team-wide buffs granted by wall heroes (曹操 号令三军 / 小乔 天香鼓舞).
+var rally_timer: float = 0.0
+var rally_damage_mult: float = 1.25
+var rally_speed_mult: float = 1.15
+var haste_timer: float = 0.0
+var haste_speed_mult: float = 1.5
+var haste_cd_mult: float = 0.7
 var fire_zones: Array[Dictionary] = []
 
 # --- Visual nodes ---
@@ -114,7 +123,9 @@ func _init_modules() -> void:
 		visuals.invalidate()
 	currencies = CurrencyModule.new(db)
 	upgrades = UpgradeModule.new(db, currencies)
+	castle_mod = CastleModule.new(db)
 	heroes = HeroModule.new(db, currencies)
+	heroes.castle = castle_mod
 	skills = SkillModule.new(db, currencies)
 	enemies_mod = EnemyModule.new(db)
 	stages = StageModule.new(db, enemies_mod)
@@ -163,6 +174,12 @@ func reload_content() -> void:
 		for id in skills.order():
 			if not skill_cooldowns.has(id):
 				skill_cooldowns[id] = 0.0
+		if castle_mod != null:
+			castle_mod.sync(state)
+			castle_mod.auto_garrison(state)
+		if castle != null:
+			castle.clear_heroes()
+			castle.set_garrison(state.garrison)
 		for id in heroes.order():
 			if not hero_timers.has(id):
 				hero_timers[id] = 0.0
@@ -227,6 +244,7 @@ func _connect_hud() -> void:
 	hud.next_wave_requested.connect(early_call_wave)
 	hud.upgrade_pressed.connect(_on_upgrade_pressed)
 	hud.hero_pressed.connect(_on_hero_pressed)
+	hud.garrison_pressed.connect(_on_garrison_pressed)
 	hud.skill_pressed.connect(use_skill)
 	hud.mods_reload_requested.connect(reload_content)
 
@@ -419,10 +437,14 @@ func _clear_battlefield() -> void:
 		if is_instance_valid(p):
 			p.queue_free()
 	projectiles.clear()
+	for m in minions:
+		if is_instance_valid(m):
+			m.queue_free()
+	minions.clear()
 	# Sweep dying enemies / stray projectiles that already left the live arrays
 	# (death tweens would otherwise keep them visible after a restart or return to title).
 	for child in units_root.get_children():
-		if child is Enemy:
+		if child is Enemy or child is Minion:
 			child.queue_free()
 	for child in proj_root.get_children():
 		if child is Projectile:
@@ -460,6 +482,13 @@ func _reset_runtime_for_run() -> void:
 	hero_timers.clear()
 	for id in heroes.order():
 		hero_timers[id] = 0.0
+	castle.clear_heroes()
+	if castle_mod != null:
+		# Keep the player's exact line-up (including deliberate reserves); legacy saves are
+		# already back-filled by RunState.from_dict.
+		castle_mod.sync(state)
+	castle.set_garrison(state.garrison)
+	for id in heroes.order():
 		castle.set_wall_hero(id, state.hero_level_of(id))
 	skill_cooldowns.clear()
 	for id in skills.order():
@@ -467,6 +496,8 @@ func _reset_runtime_for_run() -> void:
 	arrow_rain_timer = 0.0
 	arrow_rain_extra_timer = 0.0
 	drum_timer = 0.0
+	rally_timer = 0.0
+	haste_timer = 0.0
 	castle.set_drum(false)
 	castle.set_hp_ratio(state.castle_hp / maxf(state.wall_max_hp(), 0.001))
 	if events != null:
@@ -549,12 +580,19 @@ func _on_hero_pressed(id: String) -> void:
 		var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
 		castle.set_wall_hero(id, state.hero_level_of(id))
 		if was_level == 0:
+			# HeroModule.buy() already places a freshly recruited hero on the first free slot;
+			# only assign here when that did not happen (e.g. a full wall keeps them in reserve).
+			if not castle_mod.is_garrisoned(state, id):
+				castle_mod.assign(state, id)
+			castle.set_garrison(state.garrison)
 			hero_timers[id] = 0.8
 			audio.play("recruit", -5.0)
 			fx.add_banner("%s 登城助战" % String(d.get("name", id)), "%s · %s" % [String(d.get("title", "")), String(d.get("desc", ""))], accent.lightened(0.2), 1.6)
 			var pos: Vector2 = castle.wall_hero_pos(id)
 			fx.add_ring(pos, 20.0, 120.0, accent, 0.5, 5.0)
 			fx.add_burst(pos, accent, 14, 170.0, 0.6, 3.6, -20.0, "spark")
+			if not castle_mod.is_garrisoned(state, id):
+				hud.toast("将位已满，%s 暂居后备" % String(d.get("name", id)), Color("#f2c27a"))
 		else:
 			audio.play("buy", -6.0)
 			fx.add_text(castle.wall_hero_pos(id) + Vector2(0.0, -30.0), "Lv.%d" % state.hero_level_of(id), accent.lightened(0.3), 18, 0.9, -36.0)
@@ -566,6 +604,88 @@ func _on_hero_pressed(id: String) -> void:
 			hud.toast(heroes.unlock_text(id), Color("#ff9a7a"))
 		else:
 			hud.toast(currencies.shortage_message(heroes.cost(state, id)), Color("#ff9a7a"))
+
+
+## Called by the HUD card button: moves a recruited hero between the wall and the reserve.
+func toggle_garrison(hero_id: String) -> bool:
+	if game_state != "playing" or state == null or not heroes.has(hero_id):
+		return false
+	if state.hero_level_of(hero_id) <= 0:
+		return false
+	var d: Dictionary = heroes.def(hero_id)
+	var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
+	var display: String = String(d.get("name", hero_id))
+	if castle_mod.is_garrisoned(state, hero_id):
+		var old_slot: int = castle_mod.slot_of(state, hero_id)
+		castle_mod.unassign(state, hero_id)
+		castle.set_garrison(state.garrison)
+		hero_timers[hero_id] = 0.0
+		audio.play("click", -8.0)
+		fx.add_ring(castle.wall_hero_pos_at(old_slot), 10.0, 70.0, accent, 0.35, 3.0)
+		hud.toast("%s 退下城墙，转入后备" % display, accent.lightened(0.2))
+	else:
+		if not castle_mod.assign(state, hero_id):
+			audio.play("error", -10.0)
+			hud.toast("将位已满，请先撤下一名武将", Color("#ff9a7a"))
+			return false
+		castle.set_garrison(state.garrison)
+		hero_timers[hero_id] = 0.4
+		audio.play("recruit", -10.0)
+		var slot: int = castle_mod.slot_of(state, hero_id)
+		fx.add_ring(castle.wall_hero_pos_at(slot), 14.0, 90.0, accent, 0.45, 4.0)
+		hud.toast("%s 登上城墙" % display, accent.lightened(0.2))
+	refresh_ui()
+	return true
+
+
+func _on_garrison_pressed(hero_id: String) -> void:
+	toggle_garrison(hero_id)
+
+
+## Places a specific recruited hero into a specific slot (used when clicking an empty slot).
+func assign_hero_to_slot(hero_id: String, slot: int) -> bool:
+	if game_state != "playing" or state == null or not heroes.has(hero_id):
+		return false
+	if state.hero_level_of(hero_id) <= 0:
+		return false
+	if not castle_mod.assign(state, hero_id, slot):
+		return false
+	castle.set_garrison(state.garrison)
+	hero_timers[hero_id] = 0.4
+	var d: Dictionary = heroes.def(hero_id)
+	var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
+	fx.add_ring(castle.wall_hero_pos_at(slot), 12.0, 80.0, accent, 0.4, 4.0)
+	audio.play("click", -8.0)
+	refresh_ui()
+	return true
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if game_state != "playing" or state == null:
+		return
+	if not (event is InputEventMouseButton):
+		return
+	var mb: InputEventMouseButton = event as InputEventMouseButton
+	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	_on_castle_clicked(mb.position)
+
+
+## Click on a wall slot: a garrisoned hero steps down; an empty slot calls the first reserve.
+func _on_castle_clicked(pos: Vector2) -> void:
+	if game_state != "playing" or state == null or castle_mod == null:
+		return
+	var slot: int = castle.slot_at(pos)
+	if slot < 0:
+		return
+	var hid: String = castle_mod.hero_at(state, slot)
+	if hid != "":
+		toggle_garrison(hid)
+		return
+	var reserve: Array[String] = castle_mod.reserve_ids(state)
+	if reserve.is_empty():
+		return
+	assign_hero_to_slot(reserve[0], slot)
 
 
 func heal_hero(amount: float) -> void:
@@ -737,6 +857,10 @@ func _step(dt: float) -> void:
 		if drum_timer <= 0.0:
 			castle.set_drum(false)
 			hero_unit.drum_aura = false
+	if rally_timer > 0.0:
+		rally_timer = maxf(0.0, rally_timer - dt)
+	if haste_timer > 0.0:
+		haste_timer = maxf(0.0, haste_timer - dt)
 
 	# --- Wave phase ---
 	if wave_phase == "prep":
@@ -759,6 +883,9 @@ func _step(dt: float) -> void:
 
 	# --- Recruited wall heroes ---
 	_update_wall_heroes(dt)
+
+	# --- Summoned minions ---
+	_update_minions(dt)
 
 	# --- Fire zones ---
 	_update_fire_zones(dt)
@@ -783,11 +910,34 @@ func _step(dt: float) -> void:
 # =====================================================================
 
 func _hero_dmg_mult() -> float:
-	return drum_damage_mult if drum_timer > 0.0 else 1.0
+	return _damage_mult()
 
 
+## Combined damage multiplier from timed team buffs (战鼓 + 号令三军).
+func _damage_mult() -> float:
+	var m: float = 1.0
+	if drum_timer > 0.0:
+		m *= drum_damage_mult
+	if rally_timer > 0.0:
+		m *= rally_damage_mult
+	return m
+
+
+## Combined attack-speed multiplier (战鼓 + 号令三军 + 天香鼓舞).
 func _speed_mult() -> float:
-	return drum_speed_mult if drum_timer > 0.0 else 1.0
+	var m: float = 1.0
+	if drum_timer > 0.0:
+		m *= drum_speed_mult
+	if rally_timer > 0.0:
+		m *= rally_speed_mult
+	if haste_timer > 0.0:
+		m *= haste_speed_mult
+	return m
+
+
+## Hero ability cooldown multiplier from 天香鼓舞.
+func _cd_mult() -> float:
+	return haste_cd_mult if haste_timer > 0.0 else 1.0
 
 
 func _update_hero(dt: float) -> void:
@@ -914,8 +1064,8 @@ func _update_archers(dt: float) -> void:
 
 
 func _fire_archer(index: int, target: Enemy, extra: bool = false) -> void:
-	var dmg: float = state.archer_damage() * _hero_dmg_mult()
-	var is_crit: bool = _rng.randf() < state.archer_crit_chance()
+	var dmg: float = _archer_damage_value() * _hero_dmg_mult()
+	var is_crit: bool = _rng.randf() < _archer_crit_value()
 	if is_crit:
 		dmg *= state.archer_crit_mult()
 	var proj := Projectile.new()
@@ -927,16 +1077,36 @@ func _fire_archer(index: int, target: Enemy, extra: bool = false) -> void:
 		audio.play("bow", -15.0, _rng.randf_range(0.92, 1.12))
 
 
+## Archer damage / crit after passive wall-hero auras (e.g. 荀彧 王佐之才).
+func _archer_damage_value() -> float:
+	var base: float = state.archer_damage()
+	if castle_mod != null:
+		base = castle_mod.aura_value(state, "archer_damage", base)
+	return base
+
+
+func _archer_crit_value() -> float:
+	var base: float = state.archer_crit_chance()
+	if castle_mod != null:
+		base = castle_mod.aura_value(state, "archer_crit_chance", base)
+	return clampf(base, 0.0, 1.0)
+
+
 # =====================================================================
 # Recruited wall heroes
 # =====================================================================
 
 func _update_wall_heroes(dt: float) -> void:
-	for id in heroes.order():
+	if state == null or castle_mod == null:
+		return
+	for id in castle_mod.garrisoned_ids(state):
 		var lvl: int = state.hero_level_of(id)
 		if lvl <= 0:
 			continue
-		var cd: float = heroes.cooldown(id)
+		if bool(heroes.ability_def(id).get("passive", false)):
+			continue
+		var cd: float = heroes.cooldown(id) * _cd_mult()
+		cd *= castle_mod.aura_value(state, "hero_cooldown", 1.0)
 		var t: float = float(hero_timers.get(id, 0.0)) - dt
 		if t <= 0.0:
 			if not enemies.is_empty():
@@ -969,6 +1139,98 @@ func _trigger_hero_ability(id: String, lvl: int) -> bool:
 	if heroes.requires_hit(id) and not did_hit:
 		return false
 	return true
+
+
+# =====================================================================
+# Summoned minions (左慈 符兵 / 孙策 江东子弟 / 刘备 弓义从)
+# =====================================================================
+
+## Spawns up to `count` helpers for the summoning hero, respecting the unit's max_active cap.
+func spawn_minions(count: int, spec: Dictionary, from_pos: Vector2) -> int:
+	if state == null or game_state != "playing":
+		return 0
+	var owner_id: String = String(spec.get("owner_id", ""))
+	var max_active: int = maxi(1, int(spec.get("max_active", 8)))
+	var active: int = 0
+	for m in minions:
+		if is_instance_valid(m) and m.alive and m.owner_id == owner_id:
+			active += 1
+	var can_spawn: int = mini(count, max_active - active)
+	if can_spawn <= 0:
+		return 0
+	var base_x: float = db.wall_x + 16.0
+	if from_pos.x > db.wall_x - 4.0 and from_pos.x < db.wall_x + 40.0:
+		base_x = from_pos.x + 6.0
+	var spawned: int = 0
+	for i in can_spawn:
+		var m := Minion.new()
+		m.setup(spec, Vector2(base_x, db.ground_y + _rng.randf_range(-4.0, 4.0)))
+		m.position.x += float(i) * 12.0 - float(can_spawn - 1) * 6.0
+		units_root.add_child(m)
+		minions.append(m)
+		fx.add_burst(m.position + Vector2(0.0, -24.0), m.color, 8, 110.0, 0.4, 2.8, -40.0, "spark")
+		spawned += 1
+	return spawned
+
+
+func _update_minions(dt: float) -> void:
+	if minions.is_empty():
+		return
+	var hero_block_x: float = db.hero_x + float(db.main_hero.get("block_offset", 46.0))
+	var wall_block_x: float = db.wall_x + db.wall_block_offset
+	var front_block_x: float = hero_block_x if hero_alive else wall_block_x
+	var speed_mult: float = _speed_mult()
+	var dmg_mult: float = _damage_mult()
+	for m in minions:
+		if not is_instance_valid(m) or not m.alive:
+			continue
+		m.life -= dt
+		if m.life <= 0.0:
+			m.expire()
+			continue
+		var moving: bool = false
+		m.attack_timer -= dt * speed_mult
+		if m.kind == "ranged":
+			# Ranged helpers hold position just behind the main hero and shoot the front enemy.
+			var home_x: float = maxf(db.wall_x + 14.0, front_block_x - 26.0 - m.hold_offset)
+			if absf(m.position.x - home_x) > 4.0:
+				m.position.x = move_toward(m.position.x, home_x, m.speed * speed_mult * dt)
+				moving = true
+			var target: Enemy = _front_enemy_for_minion(m.range_x)
+			if target != null and m.attack_timer <= 0.0:
+				m.attack_timer = m.interval
+				m.start_attack()
+				var proj := Projectile.new()
+				proj.setup_arrow(m.position + Vector2(8.0, -26.0 * m.body_scale), target, m.damage * dmg_mult, m.pierce, false, "minion")
+				proj_root.add_child(proj)
+				projectiles.append(proj)
+		else:
+			# Melee helpers advance ahead of the main hero and cut down the nearest enemy.
+			var hold_x: float = front_block_x + m.hold_offset
+			var target2: Enemy = _front_enemy_for_minion(INF)
+			if m.position.x < hold_x:
+				m.position.x = move_toward(m.position.x, hold_x, m.speed * speed_mult * dt)
+				moving = true
+			if target2 != null and m.attack_timer <= 0.0:
+				var gap: float = target2.position.x - m.position.x
+				if gap <= m.reach + target2.radius + 12.0:
+					m.attack_timer = m.interval
+					m.start_attack()
+					_damage_enemy(target2, m.damage * dmg_mult, m.pierce, false, "minion")
+					fx.add_streak(m.position + Vector2(10.0, -26.0 * m.body_scale), target2.position + Vector2(0.0, -30.0 * target2.body_scale), Color(m.color.r, m.color.g, m.color.b, 0.8), 2.6, 0.12)
+					audio.play("hit", -24.0, _rng.randf_range(0.95, 1.15))
+		m.tick_visual(dt, moving)
+	minions = minions.filter(func(m: Minion) -> bool: return is_instance_valid(m) and m.alive)
+
+
+func _front_enemy_for_minion(max_x: float = INF) -> Enemy:
+	var best: Enemy = null
+	var best_x: float = INF
+	for e in enemies:
+		if e.alive and e.position.x <= max_x and e.position.x < best_x:
+			best_x = e.position.x
+			best = e
+	return best
 
 
 # =====================================================================
@@ -1056,7 +1318,7 @@ func _resolve_projectile(proj: Projectile) -> void:
 	if proj.kind == "arrow":
 		var target: Enemy = proj.target
 		if target != null and is_instance_valid(target) and target.alive:
-			_damage_enemy(target, proj.damage, proj.pierce, proj.crit, "archer")
+			_damage_enemy(target, proj.damage, proj.pierce, proj.crit, proj.source)
 			fx.add_burst(target.position + Vector2(0.0, -34.0), Color("#ffe9b0") if proj.crit else Color("#d8c8a8"), 5 if not proj.crit else 9, 130.0, 0.28, 2.6, 120.0, "spark")
 			if proj.crit:
 				audio.play("crit", -12.0, _rng.randf_range(0.95, 1.1))
@@ -1094,6 +1356,11 @@ func _update_enemies(dt: float) -> void:
 		if e.stun_timer > 0.0:
 			e.stun_timer = maxf(0.0, e.stun_timer - dt)
 			stunned = true
+		if e.slow_timer > 0.0:
+			e.slow_timer = maxf(0.0, e.slow_timer - dt)
+			if e.slow_timer <= 0.0:
+				e.slow_factor = 1.0
+		var slow_mult: float = e.slow_multiplier()
 		if e.burn_time > 0.0:
 			e.burn_time = maxf(0.0, e.burn_time - dt)
 			e.burn_tick -= dt
@@ -1113,11 +1380,11 @@ func _update_enemies(dt: float) -> void:
 		if not stunned:
 			if e.position.x > stop_x:
 				var before: float = e.position.x
-				e.position.x = maxf(stop_x, e.position.x - e.speed * dt)
+				e.position.x = maxf(stop_x, e.position.x - e.speed * slow_mult * dt)
 				e.progress += before - e.position.x
 				moving = true
 		if e.position.x <= stop_x + 0.01:
-			e.atk_timer -= dt
+			e.atk_timer -= dt * slow_mult
 			if e.atk_timer <= 0.0:
 				e.atk_timer = e.atk_interval
 				e.start_attack()
@@ -1175,6 +1442,9 @@ func _damage_enemy(enemy: Enemy, amount: float, pierce: float, crit: bool, sourc
 		"ability":
 			color = Color("#ffd9a0")
 			size = 18
+		"minion":
+			color = Color("#d8f0c8")
+			size = 15
 		"skill":
 			color = Color("#ffa25c")
 			size = 22
@@ -1269,6 +1539,7 @@ func debug_autoplay(max_seconds: float = 900.0, max_wave: int = 60, dt: float = 
 		"elapsed": elapsed,
 		"upgrades": state.upgrades.duplicate() if state != null else {},
 		"heroes": state.heroes.duplicate() if state != null else {},
+		"garrison": state.garrison.duplicate() if state != null else [],
 	}
 
 

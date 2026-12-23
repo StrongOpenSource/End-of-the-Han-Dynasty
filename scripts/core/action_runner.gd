@@ -10,6 +10,7 @@ extends RefCounted
 const KNOWN_OPS: Array[String] = [
 	"damage_area", "stun_area", "damage_all", "damage_front", "damage_chain",
 	"talisman", "fire_zone", "heal_wall", "heal_hero", "buff",
+	"arrow_volley", "chain_lightning", "arcane_burst", "summon",
 	"fx_ring", "fx_streak", "fx_text", "fx_burst", "fx_banner", "fx_boulders",
 	"sound", "trauma", "toast", "show_notice",
 	"grant_currency", "spend_currency", "set_flag", "clear_flag", "fire_event",
@@ -330,6 +331,14 @@ func _exec(a: Dictionary, ctx: Dictionary) -> void:
 			_op_heal_hero(a, ctx)
 		"buff":
 			_op_buff(a, ctx)
+		"arrow_volley":
+			_op_arrow_volley(a, ctx)
+		"chain_lightning":
+			_op_chain_lightning(a, ctx)
+		"arcane_burst":
+			_op_arcane_burst(a, ctx)
+		"summon":
+			_op_summon(a, ctx)
 		"fx_ring":
 			_op_fx_ring(a, ctx)
 		"fx_streak":
@@ -567,6 +576,171 @@ func _op_buff(a: Dictionary, ctx: Dictionary) -> void:
 			var hu: Variant = world.get("hero_unit")
 			if hu is HeroUnit:
 				(hu as HeroUnit).drum_aura = true
+		"rally":
+			world.rally_timer = time
+			world.rally_damage_mult = maxf(1.0, val(a.get("dmg_mult", 1.25), ctx))
+			world.rally_speed_mult = maxf(1.0, val(a.get("speed_mult", 1.15), ctx))
+		"haste":
+			world.haste_timer = time
+			world.haste_speed_mult = maxf(1.0, val(a.get("speed_mult", 1.5), ctx))
+			world.haste_cd_mult = clampf(val(a.get("cd_mult", 0.7), ctx), 0.2, 1.0)
+
+
+# --- Hero-attack ops (volley / chain lightning / arcane burst / summon) ----
+
+## Fires one homing arrow at each of the front-most enemies in range.
+func _op_arrow_volley(a: Dictionary, ctx: Dictionary) -> void:
+	var max_x: float = _range_x(a)
+	var count: int = maxi(1, int(a.get("count", 3)))
+	var candidates: Array[Enemy] = []
+	for e in _alive(ctx):
+		if e.position.x <= max_x:
+			candidates.append(e)
+	if candidates.is_empty():
+		return
+	candidates.sort_custom(func(x: Enemy, y: Enemy) -> bool: return x.position.x < y.position.x)
+	var dmg: float = val(a.get("damage", 0.0), ctx)
+	var pierce: float = val(a.get("pierce", 0.0), ctx)
+	var source: String = String(a.get("source", "ability"))
+	var from_pos: Vector2 = resolve_pos(a.get("from", "wall_hero"), ctx) + _vec(a.get("from_offset", [8.0, -22.0]))
+	var proj_root: Variant = world.get("proj_root")
+	var plist: Variant = world.get("projectiles")
+	var last_pos: Vector2 = candidates[0].position
+	for i in mini(count, candidates.size()):
+		var target: Enemy = candidates[i]
+		var proj := Projectile.new()
+		proj.setup_arrow(from_pos, target, dmg, pierce, false, source)
+		if proj_root is Node:
+			(proj_root as Node).add_child(proj)
+		if plist is Array:
+			(plist as Array).append(proj)
+		last_pos = target.position
+	ctx["hit"] = true
+	ctx["first_target_pos"] = candidates[0].position
+	ctx["last_target_pos"] = last_pos
+	ctx["last_pos"] = last_pos
+	var snd: String = String(a.get("sound", ""))
+	if snd != "":
+		var audio: AudioManager = _audio()
+		if audio != null:
+			audio.play(snd, float(a.get("volume_db", -12.0)), _pitch(a.get("pitch", null), ctx))
+
+
+## Lightning bolt that jumps between nearby enemies, losing power on each jump.
+func _op_chain_lightning(a: Dictionary, ctx: Dictionary) -> void:
+	var max_x: float = _range_x(a)
+	var first: Enemy = _front(max_x, ctx)
+	if first == null:
+		return
+	var max_targets: int = maxi(1, int(a.get("targets", 4)))
+	var jump: float = val(a.get("jump_radius", 170.0), ctx)
+	var dmg: float = val(a.get("damage", 0.0), ctx)
+	var pierce: float = val(a.get("pierce", 0.0), ctx)
+	var falloff: float = clampf(val(a.get("falloff", 0.8), ctx), 0.1, 1.0)
+	var stun: float = val(a.get("stun", 0.0), ctx)
+	var source: String = String(a.get("source", "ability"))
+	var color: Color = resolve_color(a.get("color", "#cfe0ff"), ctx)
+	var width: float = val(a.get("width", 4.0), ctx)
+	var life: float = val(a.get("life", 0.16), ctx)
+	var from_pos: Vector2 = resolve_pos(a.get("from", "wall_hero"), ctx) + _vec(a.get("from_offset", [8.0, -24.0]))
+	var pool: Array[Enemy] = _alive(ctx)
+	var hit: Array[Enemy] = []
+	var current: Enemy = first
+	var last_enemy: Enemy = first
+	var prev_pos: Vector2 = from_pos
+	var f: EffectsLayer = _fx()
+	var mult: float = 1.0
+	for _i in max_targets:
+		if current == null:
+			break
+		hit.append(current)
+		last_enemy = current
+		world._damage_enemy(current, dmg * mult, pierce, false, source)
+		if stun > 0.0 and current.alive:
+			current.apply_stun(stun)
+		var target_pos: Vector2 = current.position + Vector2(0.0, -34.0)
+		if f != null:
+			f.add_streak(prev_pos, target_pos, color, width, life)
+		prev_pos = target_pos
+		mult *= falloff
+		var next: Enemy = null
+		var best_d: float = jump
+		for e in pool:
+			if not e.alive or hit.has(e):
+				continue
+			var d: float = e.position.distance_to(current.position)
+			if d <= best_d:
+				best_d = d
+				next = e
+		current = next
+	ctx["hit"] = true
+	ctx["first_target_pos"] = first.position
+	ctx["last_target_pos"] = last_enemy.position
+	ctx["last_pos"] = last_enemy.position
+
+
+## Arcane explosion around the densest enemy cluster; can slow survivors.
+func _op_arcane_burst(a: Dictionary, ctx: Dictionary) -> void:
+	var radius: float = val(a.get("radius", 100.0), ctx)
+	var max_x: float = float(a.get("max_x", db.archer_range_x))
+	var target: Enemy = null
+	if String(a.get("target", "densest")) == "front":
+		target = _front(max_x, ctx)
+	else:
+		target = _densest(radius, max_x, ctx)
+	if target == null:
+		return
+	var center: Vector2 = target.position + _vec(a.get("offset", [0.0, 0.0]))
+	var dmg: float = val(a.get("damage", 0.0), ctx)
+	var pierce: float = val(a.get("pierce", 0.0), ctx)
+	var slow: float = val(a.get("slow", 0.0), ctx)
+	var slow_time: float = val(a.get("slow_time", 0.0), ctx)
+	var source: String = String(a.get("source", "ability"))
+	var any: bool = false
+	for e in _alive(ctx):
+		if e.position.distance_to(center) <= radius + e.radius * 0.5:
+			any = true
+			world._damage_enemy(e, dmg, pierce, false, source)
+			if e.alive and slow > 0.0 and slow_time > 0.0:
+				e.apply_slow(slow, slow_time)
+	if any:
+		ctx["hit"] = true
+		ctx["last_pos"] = center
+		ctx["last_target_pos"] = center
+
+
+## Calls a squad of temporary helpers onto the field (see main.gd spawn_minions).
+func _op_summon(a: Dictionary, ctx: Dictionary) -> void:
+	var unit: Variant = a.get("unit", null)
+	if not (unit is Dictionary):
+		return
+	var u: Dictionary = unit as Dictionary
+	var spec: Dictionary = {
+		"kind": String(u.get("kind", "melee")),
+		"name": String(u.get("name", "义兵")),
+		"glyph": String(u.get("glyph", "")),
+		"color": String(u.get("color", "#a8d88f")),
+		"hp": val(u.get("hp", 100.0), ctx),
+		"damage": val(u.get("damage", 10.0), ctx),
+		"interval": maxf(0.1, val(u.get("interval", 0.8), ctx)),
+		"speed": maxf(10.0, val(u.get("speed", 160.0), ctx)),
+		"duration": maxf(1.0, val(u.get("duration", 12.0), ctx)),
+		"reach": maxf(0.0, val(u.get("reach", 60.0), ctx)),
+		"scale": maxf(0.3, val(u.get("scale", 0.8), ctx)),
+		"max_active": maxi(1, int(u.get("max_active", 8))),
+		"hold_offset": val(u.get("hold_offset", 48.0), ctx),
+		"range_x": val(u.get("range_x", db.archer_range_x), ctx),
+		"pierce": val(u.get("pierce", 0.0), ctx),
+		"owner_id": String(ctx.get("hero_id", "")),
+	}
+	var count: int = maxi(1, int(a.get("count", 1)))
+	var from_pos: Vector2 = resolve_pos(a.get("from", "wall_hero"), ctx)
+	var spawned: int = 0
+	if world.has_method("spawn_minions"):
+		spawned = int(world.call("spawn_minions", count, spec, from_pos))
+	ctx["summoned"] = spawned
+	if spawned > 0:
+		ctx["hit"] = true
 
 
 # --- Visual / audio ops ----------------------------------------------
@@ -734,8 +908,12 @@ func _op_grant_hero(a: Dictionary, ctx: Dictionary) -> void:
 		return
 	var lvl: int = rs.hero_level_of(id) + maxi(1, int(a.get("levels", 1)))
 	rs.heroes[id] = lvl
+	var cm: Variant = world.get("castle_mod")
+	if cm is CastleModule:
+		(cm as CastleModule).assign(rs, id)
 	var castle: Variant = world.get("castle")
 	if castle is CastleView:
+		(castle as CastleView).set_garrison(rs.garrison)
 		(castle as CastleView).set_wall_hero(id, lvl)
 	world.refresh_ui()
 

@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_cleanup_tmp()
 	_test_content_load()
 	_test_modules()
+	_test_castle_module()
 	_test_content_overlay()
 	_test_mod_dependencies()
 	_test_validation_drops()
@@ -145,7 +146,7 @@ func _test_content_load() -> void:
 	_eq(db.currency_order.size(), 1, "base has 1 currency")
 	_eq(db.primary_currency_id, "gold", "primary currency is gold")
 	_eq(db.upgrade_order.size(), 5, "base has 5 upgrades")
-	_eq(db.hero_order.size(), 5, "base has 5 heroes")
+	_eq(db.hero_order.size(), 15, "base has 15 heroes")
 	_eq(db.enemy_order.size(), 11, "base has 11 enemies")
 	_eq(db.boss_order.size(), 5, "base has 5 bosses")
 	_eq(db.skill_order.size(), 4, "base has 4 skills")
@@ -158,7 +159,7 @@ func _test_content_load() -> void:
 	_ok(absf(db.view_w - 1280.0) < 0.01 and absf(db.view_h - 720.0) < 0.01, "view size mirrored")
 	_eq(db.archer_count, 6, "archer count")
 	_eq(db.archer_spots.size(), db.archer_count, "archer spot count matches count")
-	_eq(db.wall_hero_spots.size(), db.hero_order.size(), "wall hero spot count matches heroes")
+	_eq(db.wall_hero_spots.size(), 15, "wall has 15 planned hero slots")
 	_eq(db.main_hero_name, "关羽", "main hero name")
 	_eq(db.early_call_base, 8, "early call base")
 	_eq(db.early_call_per_second, 2, "early call per second")
@@ -270,7 +271,7 @@ func _test_modules() -> void:
 	_ok(um.stats(rs_hero).has("archer_damage"), "upgrade stats mirror")
 
 	# --- HeroModule ---
-	_eq(hm.order().size(), 5, "hero order")
+	_eq(hm.order().size(), 15, "hero order")
 	_eq(hm.max_level("zhang_fei"), 0, "unlimited max level = 0")
 	_eq(hm.cooldown("zhang_fei"), 5.0, "hero cooldown")
 	_eq(hm.requires_hit("zhang_fei"), true, "zhang_fei requires hit")
@@ -291,7 +292,7 @@ func _test_modules() -> void:
 	_eq(rs_h.gold, 5000 - 240 - 110, "hero upgrade cost deducted")
 	_eq(int(hm.cost(rs_h, "zhang_fei")["gold"]), int(round(110.0 * 1.18)), "hero upgrade cost grows")
 	_ok(not hm.can_buy(rs_h, "nope"), "unknown hero rejected")
-	_ok(hm.unlocked_ids(rs_h).size() == 5, "all base heroes unlocked at wave 1")
+	_ok(hm.unlocked_ids(rs_h).size() == 6, "6 base heroes unlocked at wave 1")
 
 	# --- SkillModule ---
 	_eq(sm.order().size(), 4, "skill order")
@@ -404,6 +405,104 @@ func _test_modules() -> void:
 	_eq(nm.play("title_welcome", null), false, "play title notice false")
 
 
+func _test_castle_module() -> void:
+	var db: ContentDB = ContentDB.shared()
+	var cm := CurrencyModule.new(db)
+	var hm := HeroModule.new(db, cm)
+	var castle := CastleModule.new(db)
+	hm.castle = castle
+	# --- Slots & roles ---
+	_eq(castle.slot_count(), db.wall_hero_spots.size(), "castle slot count matches content")
+	_eq(castle.role_of("zhang_fei"), "attack", "role_of attack")
+	_eq(castle.role_of("cao_cao"), "buff", "role_of buff")
+	_eq(castle.role_of("zuo_ci"), "summon", "role_of summon")
+	_eq(castle.role_of("hua_tuo"), "support", "role_of support")
+	_eq(castle.role_of("nope"), "attack", "unknown hero role defaults to attack")
+	_eq(castle.role_label("zhang_fei"), "攻击", "role label attack")
+	_eq(castle.role_label("cao_cao"), "增益", "role label buff")
+	_eq(castle.role_label("zuo_ci"), "召唤", "role label summon")
+	_eq(castle.role_label("hua_tuo"), "辅助", "role label support")
+	_eq(castle.role_label("nope"), "攻击", "unknown role label falls back to attack")
+	for op in ["arrow_volley", "chain_lightning", "arcane_burst", "summon"]:
+		_ok(ActionRunner.KNOWN_OPS.has(op), "action runner knows op " + op)
+	# --- Assign / reserve ---
+	var rs := RunState.new(db)
+	_eq(rs.garrison.size(), db.wall_hero_spots.size(), "new state garrison sized to slots")
+	_eq(castle.first_empty_slot(rs), 0, "first empty slot 0")
+	_ok(not castle.assign(rs, "zhang_fei"), "cannot assign an unrecruited hero")
+	_ok(castle.slot_pos(0) == db.wall_hero_spots[0], "slot_pos mirrors content positions")
+	_ok(castle.slot_pos(999) == Vector2.ZERO and castle.slot_pos(-1) == Vector2.ZERO, "invalid slot_pos returns zero")
+	rs.gold = 99999
+	rs.heroes["zhang_fei"] = 1
+	rs.heroes["cao_cao"] = 1
+	rs.heroes["zuo_ci"] = 1
+	rs.heroes["xun_yu"] = 1
+	# HeroModule.buy auto-garrisons a fresh recruit and keeps the slot on upgrades.
+	_ok(bool(hm.buy(rs, "zhao_yun")["ok"]), "buy zhao_yun")
+	_eq(castle.slot_of(rs, "zhao_yun"), 0, "buy auto-garrisons to slot 0")
+	_ok(bool(hm.buy(rs, "zhao_yun")["ok"]), "upgrade zhao_yun")
+	_eq(castle.slot_of(rs, "zhao_yun"), 0, "upgrading keeps the hero's slot")
+	_ok(castle.assign(rs, "zhang_fei"), "assign zhang_fei to first empty slot")
+	_eq(castle.slot_of(rs, "zhang_fei"), 1, "zhang_fei takes slot 1")
+	_ok(castle.assign(rs, "zhang_fei"), "re-assign with default slot is a no-op success")
+	_eq(castle.slot_of(rs, "zhang_fei"), 1, "already-garrisoned hero keeps its slot")
+	_ok(castle.is_garrisoned(rs, "zhang_fei") and not castle.is_garrisoned(rs, "cao_cao"), "is_garrisoned reflects the wall")
+	# Assigning onto an occupied slot displaces the occupant to reserve.
+	_ok(castle.assign(rs, "cao_cao", 1), "assign cao_cao onto occupied slot 1")
+	_eq(castle.slot_of(rs, "cao_cao"), 1, "cao_cao takes slot 1")
+	_eq(castle.slot_of(rs, "zhang_fei"), -1, "zhang_fei displaced to reserve")
+	var res_ids: Array[String] = castle.reserve_ids(rs)
+	_eq(res_ids.size(), 3, "displaced and never-assigned heroes wait in reserve")
+	_eq(res_ids[0], "zhang_fei", "reserve lists zhang_fei first (hero_order)")
+	_eq(res_ids[1], "xun_yu", "reserve keeps hero_order for the rest")
+	# Swap two slots.
+	castle.assign(rs, "zuo_ci", 2)
+	_ok(castle.swap(rs, 1, 2), "swap slots 1 and 2")
+	_eq(castle.hero_at(rs, 1), "zuo_ci", "swap moves zuo_ci to slot 1")
+	_eq(castle.hero_at(rs, 2), "cao_cao", "swap moves cao_cao to slot 2")
+	_ok(not castle.swap(rs, 1, 1), "swap same slot refused")
+	_ok(not castle.swap(rs, -1, 2), "swap negative slot refused")
+	_ok(not castle.swap(rs, 0, 999), "swap out of range refused")
+	# Unassign and auto_garrison.
+	_ok(castle.unassign(rs, "zuo_ci"), "unassign zuo_ci")
+	_eq(castle.slot_of(rs, "zuo_ci"), -1, "zuo_ci in reserve")
+	_ok(not castle.unassign(rs, "zuo_ci"), "unassigning a reserve hero returns false")
+	_eq(castle.first_empty_slot(rs), 1, "slot 1 is the first empty slot")
+	castle.auto_garrison(rs)
+	_eq(castle.slot_of(rs, "zhang_fei"), 1, "auto_garrison fills first empty slot with earliest reserve hero")
+	_eq(castle.slot_of(rs, "xun_yu"), 3, "auto_garrison places the next reserve hero in slot 3")
+	_eq(castle.slot_of(rs, "zuo_ci"), 4, "auto_garrison places the last reserve hero in slot 4")
+	_eq(castle.reserve_ids(rs).size(), 0, "no reserves left after auto_garrison")
+	_eq(castle.garrisoned_ids(rs).size(), 5, "five heroes on the wall")
+	# Assigning to an out-of-range slot fails and leaves the roster untouched.
+	_ok(not castle.assign(rs, "cao_cao", 999), "assign out-of-range slot refused")
+	_eq(castle.slot_of(rs, "cao_cao"), 2, "hero keeps its slot after refused assign")
+	# --- Passive auras ---
+	var rs_aura := RunState.new(db)
+	rs_aura.heroes["xun_yu"] = 1
+	_ok(castle.aura_stats(rs_aura).is_empty(), "no aura while xun_yu is not garrisoned")
+	_ok(absf(castle.aura_value(rs_aura, "archer_damage", 20.0) - 20.0) < 0.001, "aura_value passthrough without aura")
+	_ok(castle.assign(rs_aura, "xun_yu"), "garrison xun_yu")
+	var stats: Dictionary = castle.aura_stats(rs_aura)
+	_ok(stats.has("archer_damage") and stats.has("archer_crit_chance") and stats.has("hero_cooldown"), "xun_yu aura stats present")
+	_ok(absf(castle.aura_value(rs_aura, "archer_damage", 20.0) - 22.4) < 0.001, "aura_value scales archer damage 20*1.12")
+	_ok(absf(castle.aura_value(rs_aura, "archer_crit_chance", 0.1) - 0.16) < 0.001, "aura_value adds crit chance 0.1+0.06")
+	_ok(absf(castle.aura_value(rs_aura, "hero_cooldown", 1.0) - 0.90) < 0.001, "aura_value scales cooldown to 0.90")
+	rs_aura.heroes["xun_yu"] = 3
+	_ok(absf(castle.aura_value(rs_aura, "archer_damage", 20.0) - 20.0 * 1.16) < 0.001, "damage aura scales per level (lvl3 -> 1.16)")
+	_ok(absf(castle.aura_value(rs_aura, "archer_crit_chance", 0.1) - 0.18) < 0.001, "crit aura scales per level (lvl3 -> +0.08)")
+	_ok(absf(castle.aura_value(rs_aura, "hero_cooldown", 1.0) - 0.87) < 0.001, "cooldown aura scales per level (lvl3 -> 0.87)")
+	rs_aura.heroes["xun_yu"] = 50
+	_ok(absf(castle.aura_value(rs_aura, "hero_cooldown", 1.0) - 0.55) < 0.001, "cooldown aura clamps at min 0.55")
+	castle.unassign(rs_aura, "xun_yu")
+	rs_aura.heroes["xun_yu"] = 1
+	_ok(castle.aura_stats(rs_aura).is_empty(), "stepping the aura hero down clears the aura")
+	# Non-aura heroes contribute nothing.
+	rs_aura.heroes["zhang_fei"] = 1
+	castle.assign(rs_aura, "zhang_fei")
+	_ok(castle.aura_stats(rs_aura).is_empty(), "non-aura hero adds no aura stats")
+
+
 func _test_content_overlay() -> void:
 	_make_patch_mod()
 	var mods: Array[Dictionary] = ModLoader.scan([TMP_MODS_A])
@@ -414,7 +513,6 @@ func _test_content_overlay() -> void:
 	_eq(String(mods[0]["source"]), "user", "scan source user")
 	_ok(ModLoader.is_enabled(man, {}), "enabled_by_default true")
 	_ok(not ModLoader.is_enabled(man, {"patch_mod": false}), "explicit disable wins")
-
 	var db := ContentDB.new()
 	db.load_content("res://content", mods, {"patch_mod": true})
 	_eq(db.errors.size(), 0, "patched content has no errors: %s" % str(db.errors))
@@ -450,10 +548,10 @@ func _test_content_overlay() -> void:
 	_ok(absf(rs.archer_damage() - 16.0) < 0.001, "new upgrade effect applies (+1/level)")
 
 	# Hero remove + new hero with multi-currency cost.
-	_eq(db.hero_order.size(), 5, "hero count stays 5 (one removed, one added)")
+	_eq(db.hero_order.size(), 15, "hero count stays 15 (one removed, one added)")
 	_ok(not db.heroes.has("hua_tuo"), "hua_tuo removed by mod")
-	_eq(db.hero_order[4], "test_hero", "test_hero appended")
-	_eq(db.wall_hero_spots.size(), db.hero_order.size(), "hero spots rebuilt for new count")
+	_eq(db.hero_order[14], "test_hero", "test_hero appended")
+	_eq(db.wall_hero_spots.size(), 15, "hero slots fixed at 15 regardless of hero count")
 	var hm := HeroModule.new(db, cm)
 	_eq(hm.cost(rs, "test_hero"), {"gold": 10, "jade": 2}, "test hero multi-currency recruit cost")
 	rs.gold = 100
@@ -511,7 +609,7 @@ func _test_content_overlay() -> void:
 	var db2 := ContentDB.new()
 	db2.load_content("res://content", mods, {"patch_mod": false})
 	_eq(db2.currency_order.size(), 1, "disabled mod adds no currency")
-	_eq(db2.hero_order.size(), 5, "disabled mod keeps hua_tuo")
+	_eq(db2.hero_order.size(), 15, "disabled mod keeps hua_tuo")
 	_ok(db2.heroes.has("hua_tuo"), "hua_tuo present when mod disabled")
 	_eq(db2.mod_reports.size(), 1, "disabled mod still reported")
 	_ok(not bool(db2.mod_reports[0]["enabled"]), "report says disabled")
@@ -654,7 +752,7 @@ func _test_validation_drops() -> void:
 	_eq(db.mod_reports.size(), 1, "mod report exists")
 	_ok((db.mod_reports[0]["errors"] as Array).size() >= 10, "mod report collects errors")
 	# Base content untouched and still valid.
-	_ok(db.hero_order.size() == 5 and db.enemy_order.size() == 12, "base records survive bad mod")
+	_ok(db.hero_order.size() == 15 and db.enemy_order.size() == 12, "base records survive bad mod")
 	_eq(db.event_order.size(), 7, "no bad events added")
 
 
@@ -1000,6 +1098,11 @@ func _test_run_state_roundtrip() -> void:
 	rs.upgrades["hero"] = 2
 	rs.heroes["zhang_fei"] = 2
 	rs.heroes["hua_tuo"] = 1
+	rs.garrison[2] = "zhang_fei"
+	rs.garrison[7] = "hua_tuo"
+	rs.garrison[9] = "zhang_fei"   # duplicate assignment must be dropped
+	rs.garrison[10] = "nobody"     # unknown hero must be dropped
+	rs.garrison[11] = "zhao_yun"   # not recruited -> dropped
 	rs.flags["met_liubei"] = true
 	rs.fired_events["opening_notice"] = true
 	rs.seen_notices["opening"] = true
@@ -1020,6 +1123,12 @@ func _test_run_state_roundtrip() -> void:
 		_eq(restored.upgrade_level(id), rs.upgrade_level(id), "roundtrip upgrade " + id)
 	for hid in db.hero_order:
 		_eq(restored.hero_level_of(hid), rs.hero_level_of(hid), "roundtrip hero " + hid)
+	_eq(restored.garrison.size(), db.wall_hero_spots.size(), "roundtrip garrison length")
+	_eq(restored.garrison[2], "zhang_fei", "roundtrip garrison slot 2")
+	_eq(restored.garrison[7], "hua_tuo", "roundtrip garrison slot 7")
+	_eq(restored.garrison[9], "", "roundtrip duplicate garrison dropped")
+	_eq(restored.garrison[10], "", "roundtrip unknown garrison hero dropped")
+	_eq(restored.garrison[11], "", "roundtrip unrecruited garrison hero dropped")
 	_ok(bool(restored.flags.get("met_liubei", false)), "roundtrip flags")
 	_ok(restored.fired_events.has("opening_notice"), "roundtrip fired_events")
 	_ok(restored.seen_notices.has("opening"), "roundtrip seen_notices")
@@ -1044,6 +1153,12 @@ func _test_run_state_roundtrip() -> void:
 	var legacy := RunState.from_dict({"gold": 321, "wave": 3, "castle_hp": 400.0}, db)
 	_eq(legacy.gold, 321, "legacy gold field accepted")
 	_eq(legacy.wave, 3, "legacy wave")
+	# Legacy saves without a garrison array keep their recruited heroes on the wall.
+	var legacy_heroes := RunState.from_dict({"gold": 10, "heroes": {"zhang_fei": 1, "hua_tuo": 2}}, db)
+	_eq(legacy_heroes.garrison.size(), db.wall_hero_spots.size(), "legacy garrison length")
+	_eq(legacy_heroes.garrison[0], "zhang_fei", "legacy zhang_fei takes slot 0")
+	_eq(legacy_heroes.garrison[1], "hua_tuo", "legacy hua_tuo takes slot 1")
+	_eq(legacy_heroes.garrison[2], "", "legacy remaining slots empty")
 
 
 func _test_save_manager() -> void:
@@ -1200,11 +1315,16 @@ func _test_balance_shape() -> void:
 			_ok(u.has(key), "upgrade %s has %s" % [id, key])
 	for hid in db.hero_order:
 		var h: Dictionary = db.hero_def(hid)
-		for key in ["name", "title", "glyph", "visual", "recruit_cost", "upgrade_base", "upgrade_growth", "accent", "desc", "unlock", "ability"]:
+		for key in ["name", "title", "glyph", "visual", "role", "recruit_cost", "upgrade_base", "upgrade_growth", "accent", "desc", "unlock", "ability"]:
 			_ok(h.has(key), "hero %s has %s" % [hid, key])
+		_ok(["attack", "buff", "summon", "support"].has(String(h.get("role", ""))), "hero %s role valid" % hid)
 		var ab: Dictionary = h["ability"] as Dictionary
 		for key in ["cooldown", "requires_hit", "actions"]:
 			_ok(ab.has(key), "hero %s ability has %s" % [hid, key])
+		if bool(ab.get("passive", false)):
+			_ok((h.get("aura", []) as Array).size() > 0, "passive hero %s carries an aura" % hid)
+		else:
+			_ok((ab.get("actions", []) as Array).size() > 0, "hero %s has actions" % hid)
 	for eid in db.enemy_order:
 		var e: Dictionary = db.enemy_def(eid)
 		for key in ["name", "visual", "turban", "cloth", "accent"]:
@@ -1212,11 +1332,32 @@ func _test_balance_shape() -> void:
 	for nid in db.notice_order:
 		var nd: Dictionary = db.notice_def(nid)
 		_ok(nd.has("placement"), "notice %s has placement" % nid)
-	# Archer spots fit on the wall; wall hero spots are distinct and ordered.
+	# Archer spots fit on the wall; wall hero slots sit on the wall face in two ordered galleries.
 	for spot in db.archer_spots:
 		_ok(spot.x >= 0.0 and spot.x <= db.wall_x and spot.y < db.ground_y, "archer spot on wall")
-	for i in range(1, db.wall_hero_spots.size()):
-		_ok(db.wall_hero_spots[i].x > db.wall_hero_spots[i - 1].x, "wall hero spots strictly increasing")
+	var upper_slots: Array[Vector2] = []
+	var lower_slots: Array[Vector2] = []
+	for spot in db.wall_hero_spots:
+		_ok(spot.x >= 0.0 and spot.x <= db.wall_x and spot.y > db.wall_top_y and spot.y < db.ground_y, "hero slot on wall face")
+		if spot.y < 400.0:
+			upper_slots.append(spot)
+		else:
+			lower_slots.append(spot)
+	_eq(upper_slots.size(), 8, "8 upper gallery hero slots")
+	_eq(lower_slots.size(), 7, "7 lower gallery hero slots")
+	for i in range(1, upper_slots.size()):
+		_ok(upper_slots[i].x > upper_slots[i - 1].x, "upper hero slots strictly increasing")
+	for i in range(1, lower_slots.size()):
+		_ok(lower_slots[i].x > lower_slots[i - 1].x, "lower hero slots strictly increasing")
+	# Every hero role has at least one representative in the base roster.
+	var role_counts: Dictionary = {}
+	for hid in db.hero_order:
+		var role: String = String(db.hero_def(hid).get("role", "attack"))
+		role_counts[role] = int(role_counts.get(role, 0)) + 1
+	_ok(int(role_counts.get("attack", 0)) >= 8, "attack heroes present")
+	_ok(int(role_counts.get("buff", 0)) >= 3, "buff heroes present")
+	_ok(int(role_counts.get("summon", 0)) >= 3, "summon heroes present")
+	_ok(int(role_counts.get("support", 0)) >= 1, "support heroes present")
 	# Content files on disk are valid JSON and match the schema expectations.
 	for table in ContentDB.TABLE_FILES:
 		var path: String = ContentDB.BASE_DIR.path_join(table + ".json")

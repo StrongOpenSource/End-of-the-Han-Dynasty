@@ -501,11 +501,24 @@ func _validate() -> void:
 				bad5 = "缺少 ability"
 			else:
 				var abd: Dictionary = ab as Dictionary
-				var acts: Variant = abd.get("actions", null)
-				if not (acts is Array) or (acts as Array).is_empty():
-					bad5 = "ability.actions 为空"
+				if bool(abd.get("passive", false)):
+					var aura: Variant = d5.get("aura", null)
+					if not (aura is Array) or (aura as Array).is_empty():
+						bad5 = "被动武将缺少 aura"
+					else:
+						bad5 = _validate_aura(aura as Array)
 				else:
-					bad5 = _validate_actions(acts as Array)
+					var acts: Variant = abd.get("actions", null)
+					if not (acts is Array) or (acts as Array).is_empty():
+						bad5 = "ability.actions 为空"
+					else:
+						bad5 = _validate_actions(acts as Array)
+				if bad5 == "" and d5.has("aura"):
+					var aura2: Variant = d5.get("aura", null)
+					if not (aura2 is Array):
+						bad5 = "aura 必须是数组"
+					else:
+						bad5 = _validate_aura(aura2 as Array)
 		if bad5 != "":
 			_drop("heroes", id, bad5)
 
@@ -741,12 +754,30 @@ func _validate_actions(actions: Array) -> String:
 					return "%s 引用了不存在的货币 %s" % [op, cid]
 			"buff":
 				var kind: String = String(a.get("kind", ""))
-				if not ["arrow_rain", "drum"].has(kind):
+				if not ["arrow_rain", "drum", "rally", "haste"].has(kind):
 					return "未知 buff kind=%s" % kind
+			"summon":
+				var unit: Variant = a.get("unit", null)
+				if not (unit is Dictionary) or String((unit as Dictionary).get("name", "")) == "":
+					return "summon 缺少 unit 定义"
+				if not ["melee", "ranged"].has(String((unit as Dictionary).get("kind", "melee"))):
+					return "summon unit.kind 必须是 melee 或 ranged"
 			"fire_event":
 				var eid: String = String(a.get("id", ""))
 				if not events.has(eid):
 					return "fire_event 引用了不存在的事件 %s" % eid
+	return ""
+
+
+func _validate_aura(aura: Array) -> String:
+	for raw in aura:
+		if not (raw is Dictionary):
+			return "aura 条目不是对象"
+		var a: Dictionary = raw as Dictionary
+		if String(a.get("stat", "")) == "":
+			return "aura 条目缺少 stat"
+		if not (a.has("add") or a.has("mul")):
+			return "aura 条目缺少 add 或 mul"
 	return ""
 
 
@@ -849,19 +880,30 @@ func _refresh_mirrors() -> void:
 		for i in archer_count:
 			archer_spots.append(Vector2(34.0 + 40.0 * float(i), wall_top_y))
 
+	# Main castle garrison slots. Content/config.json lists them explicitly
+	# (hero_slots.positions); when absent a two-gallery fallback keeps mods and tests working.
 	wall_hero_spots.clear()
-	var n: int = hero_order.size()
-	if n > 0:
-		var start_x: float = _cfg_float("hero_spots.start_x", 62.0)
-		var end_x: float = _cfg_float("hero_spots.end_x", 278.0)
-		var spot_y: float = _cfg_float("hero_spots.y", 344.0)
-		var max_spacing: float = _cfg_float("hero_spots.max_spacing", 54.0)
-		if n == 1:
-			wall_hero_spots.append(Vector2((start_x + end_x) * 0.5, spot_y))
-		else:
-			var spacing: float = minf(max_spacing, (end_x - start_x) / float(n - 1))
-			for i in n:
-				wall_hero_spots.append(Vector2(start_x + spacing * float(i), spot_y))
+	var raw_slots: Variant = cfg("hero_slots.positions", [])
+	if raw_slots is Array:
+		for raw_slot in (raw_slots as Array):
+			if raw_slot is Array and (raw_slot as Array).size() >= 2:
+				wall_hero_spots.append(Vector2(float(raw_slot[0]), float(raw_slot[1])))
+	if wall_hero_spots.is_empty():
+		var count: int = maxi(1, int(round(_cfg_float("hero_slots.count", 15.0))))
+		var top_n: int = mini(8, count)
+		var bottom_n: int = count - top_n
+		for i in top_n:
+			var tx: float = 36.0 if top_n <= 1 else lerpf(36.0, 288.0, float(i) / float(top_n - 1))
+			wall_hero_spots.append(Vector2(tx, 342.0))
+		# Lower gallery splits around the gate arch (x 118..214).
+		var left_n: int = bottom_n / 2
+		var right_n: int = bottom_n - left_n
+		for i in left_n:
+			var lx: float = 38.0 if left_n <= 1 else lerpf(38.0, 106.0, float(i) / float(left_n - 1))
+			wall_hero_spots.append(Vector2(lx, 448.0))
+		for i in right_n:
+			var rx: float = 226.0 if right_n <= 1 else lerpf(226.0, 301.0, float(i) / float(right_n - 1))
+			wall_hero_spots.append(Vector2(rx, 448.0))
 
 
 func cfg(path: String, default_value: Variant = null) -> Variant:

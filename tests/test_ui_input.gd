@@ -65,6 +65,21 @@ func _initialize() -> void:
 	await _click_control(hero_btn)
 	_eq(_main.state.hero_level_of("zhang_fei"), 1, "click hero card recruits hero")
 	_ok(_main.castle.wall_heroes.has("zhang_fei"), "wall hero appears after click recruit")
+	# Deploy button toggles a recruited hero between the wall and the reserve.
+	_eq(_main.castle_mod.slot_of(_main.state, "zhang_fei"), 0, "recruited hero auto-deploys to slot 0")
+	var deploy_btn: Button = hud._hero_cards["zhang_fei"]["deploy"]
+	_ok(deploy_btn != null and deploy_btn.visible, "deploy button visible for a recruited hero")
+	_eq(deploy_btn.text, "下阵", "deployed hero shows 下阵")
+	await _click_control(deploy_btn)
+	_eq(_main.castle_mod.slot_of(_main.state, "zhang_fei"), -1, "click 下阵 moves hero to reserve")
+	_eq(deploy_btn.text, "上阵", "reserve hero shows 上阵")
+	_eq(String(_main.castle.garrison[0]), "", "wall slot emptied on view")
+	await _click_control(deploy_btn)
+	_eq(_main.castle_mod.slot_of(_main.state, "zhang_fei"), 0, "click 上阵 returns hero to the wall")
+	_eq(deploy_btn.text, "下阵", "button flips back to 下阵")
+	_eq(String(_main.castle.garrison[0]), "zhang_fei", "wall view shows the redeployed hero")
+	# An unrecruited hero has no deploy button.
+	_ok(not (hud._hero_cards["zhao_yun"]["deploy"] as Button).visible, "unrecruited hero hides the deploy button")
 	await _click_control(hud._tab_upgrades)
 	_eq(hud._tab, 0, "upgrade tab selected by click")
 

@@ -103,6 +103,9 @@ func add_streak(from: Vector2, to: Vector2, color: Color, width: float = 4.0, li
 
 
 func add_banner(text: String, sub: String = "", color: Color = Palette.GOLD, life: float = 2.0) -> void:
+	# Newest banner replaces the previous one so rapid events (e.g. several recruits in a row)
+	# never stack their titles on top of each other.
+	_banners.clear()
 	_banners.append({"text": text, "sub": sub, "color": color, "life": life, "max_life": life})
 
 
