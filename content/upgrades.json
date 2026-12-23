@@ -55,9 +55,9 @@
   },
   {
     "id": "hero",
-    "name": "主将",
+    "name": "出阵武将",
     "glyph": "将",
-    "short": "主将生命 +30 · 武力 +8",
+    "short": "关羽生命 +30 · 武力 +8",
     "base_cost": {"gold": 65},
     "growth": 1.16,
     "accent": "#7fbf7a",

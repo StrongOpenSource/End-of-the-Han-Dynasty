@@ -816,7 +816,7 @@
     "visual": "xiao_qiao",
     "role": "buff",
     "accent": "#f4a6c0",
-    "desc": "轻舞鼓舞，短时大幅提升弓弩与武将攻速",
+    "desc": "轻舞鼓舞，短时大幅提升弓弩与守城武将攻速",
     "recruit_cost": {
       "gold": 620
     },
@@ -911,7 +911,7 @@
     "visual": "xun_yu",
     "role": "buff",
     "accent": "#7fa8d8",
-    "desc": "坐镇主城，提升弓弩伤害与暴击，并缩短武将技能冷却",
+    "desc": "坐镇主城，提升弓弩伤害与暴击，并缩短守城武将技能冷却",
     "recruit_cost": {
       "gold": 820
     },
@@ -1016,7 +1016,10 @@
             "scale": 0.84,
             "max_active": 8,
             "hold_offset": 78,
-            "pierce": 0.25
+            "pierce": 0.25,
+            "engage_range": 260,
+            "max_advance": 140,
+            "preferred_gap": 90
           }
         },
         {
@@ -1116,7 +1119,10 @@
             "scale": 0.78,
             "max_active": 8,
             "hold_offset": 56,
-            "pierce": 0.25
+            "pierce": 0.25,
+            "engage_range": 260,
+            "max_advance": 150,
+            "preferred_gap": 90
           }
         },
         {
@@ -1216,7 +1222,10 @@
             "scale": 0.76,
             "max_active": 6,
             "range_x": 660,
-            "pierce": 0.2
+            "pierce": 0.2,
+            "engage_range": 280,
+            "max_advance": 110,
+            "preferred_gap": 90
           }
         },
         {

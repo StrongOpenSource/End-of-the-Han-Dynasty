@@ -762,6 +762,11 @@ func _validate_actions(actions: Array) -> String:
 					return "summon 缺少 unit 定义"
 				if not ["melee", "ranged"].has(String((unit as Dictionary).get("kind", "melee"))):
 					return "summon unit.kind 必须是 melee 或 ranged"
+				for range_key in ["engage_range", "max_advance", "preferred_gap"]:
+					if (unit as Dictionary).has(range_key) and not ((unit as Dictionary)[range_key] is float or (unit as Dictionary)[range_key] is int):
+						return "summon unit.%s 必须是数字" % range_key
+					if (unit as Dictionary).has(range_key) and float((unit as Dictionary)[range_key]) < 0.0:
+						return "summon unit.%s 不能为负" % range_key
 			"fire_event":
 				var eid: String = String(a.get("id", ""))
 				if not events.has(eid):
@@ -859,6 +864,8 @@ func _refresh_mirrors() -> void:
 	main_hero = {
 		"id": "guan_yu", "name": "关羽", "glyph": "关", "revive_time": 6.0,
 		"cleave_targets": 3, "pierce": 0.25, "reach": 96.0, "block_offset": 46.0, "attack_from_x": 64.0,
+		# 出阵武将自动索敌：move_speed 移速，max_advance 最远推进距离，engage_range 索敌范围。
+		"move_speed": 115.0, "max_advance": 190.0, "engage_range": 280.0,
 	}
 	var raw_mh: Variant = config.get("main_hero", null)
 	if raw_mh is Dictionary:

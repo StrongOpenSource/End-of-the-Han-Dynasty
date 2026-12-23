@@ -614,7 +614,7 @@ func _build_bottom_panel() -> void:
 	_tab_heroes.custom_minimum_size = Vector2(128, 36)
 	_tab_heroes.pressed.connect(func() -> void: _switch_tab(1))
 	tab_row.add_child(_tab_heroes)
-	_bottom_hint = _label("点击卡牌升级 · 招揽武将助战", "SmallLabel")
+	_bottom_hint = _label("点击卡牌升级 · 招募守城武将助战", "SmallLabel")
 	_bottom_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bottom_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_bottom_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -769,7 +769,7 @@ func _make_card(id: String, is_hero: bool) -> Dictionary:
 
 	var deploy: Button = null
 	if is_hero:
-		deploy = _button("上阵", "MiniButton")
+		deploy = _button("登城", "MiniButton")
 		deploy.custom_minimum_size = Vector2(0, 18)
 		deploy.focus_mode = Control.FOCUS_NONE
 		deploy.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -938,7 +938,7 @@ func _refresh_title_hint() -> void:
 			parts.append(String(d.get("name", id)))
 		else:
 			parts.append("%s %s" % [String(d.get("name", id)), "/".join(ks)])
-	_title_hint.text = "强化城防 · 招贤布阵 · 施放计策，守住每一波来敌\n弓弩只及近处，主将挡在阵前；城墙破损时优先修缮\n%s  ·  空格 暂停  ·  F 调速" % "  ".join(parts)
+	_title_hint.text = "强化城防 · 招贤布阵 · 施放计策，守住每一波来敌\n弓弩只及近处，出阵武将在阵前迎敌；城墙破损时优先修缮\n%s  ·  空格 暂停  ·  F 调速" % "  ".join(parts)
 
 
 # =====================================================================
@@ -1416,7 +1416,9 @@ func refresh_cards() -> void:
 		var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
 		(card["glyph"] as Label).text = String(d.get("glyph", ""))
 		(card["glyph"] as Label).add_theme_color_override("font_color", accent)
-		(card["name"] as Label).text = String(d.get("name", id))
+		var up_name: String = String(d.get("name", id))
+		(card["name"] as Label).text = up_name
+		(card["name"] as Label).add_theme_font_size_override("font_size", 20 if up_name.length() <= 2 else 13)
 		(card["lv"] as Label).text = "Lv.%d" % lvl
 		(card["desc"] as Label).text = String(d.get("short", ""))
 		var cost_label: Label = card["cost"]
@@ -1453,7 +1455,7 @@ func refresh_cards() -> void:
 		var deploy: Button = card2.get("deploy", null)
 		if deploy != null:
 			deploy.visible = lvl2 > 0
-			deploy.text = "下阵" if garrisoned else "上阵"
+			deploy.text = "撤下" if garrisoned else "登城"
 			deploy.disabled = (not garrisoned) and castle_mod != null and castle_mod.first_empty_slot(state) < 0
 			deploy.tooltip_text = ("将%s撤下城墙转入后备" % String(d2.get("name", id))) if garrisoned else ("将%s派上城墙将位" % String(d2.get("name", id)))
 		if not heroes.is_unlocked(state, id):
@@ -1470,13 +1472,13 @@ func refresh_cards() -> void:
 				cost_label2.text = "升级  %s" % cost_text
 			cost_label2.add_theme_font_size_override("font_size", 15 if cost_text.length() <= 10 else 12)
 			cost_label2.add_theme_color_override("font_color", Palette.GOLD if affordable2 else Color("#d06a5a"))
-			var state_text: String = "未招募" if lvl2 <= 0 else ("在阵" if garrisoned else "后备")
-			btn2.tooltip_text = "%s（%s · %s）\n%s\n%s：%s" % [title_name, role_text, state_text, String(d2.get("desc", "")), "招募" if lvl2 <= 0 else "升级", cost_text]
+			var state_text: String = "未招募" if lvl2 <= 0 else ("登城守备" if garrisoned else "后备")
+			btn2.tooltip_text = "%s（守城武将 · %s · %s）\n%s\n%s：%s" % [title_name, role_text, state_text, String(d2.get("desc", "")), "招募" if lvl2 <= 0 else "升级", cost_text]
 	if _tab == 0:
 		_bottom_hint.text = "点击卡牌消耗铜钱升级 · 城墙破损时优先修缮"
 	else:
 		var slots: int = castle_mod.slot_count() if castle_mod != null else 0
-		_bottom_hint.text = "招揽武将自动登城 · 「上阵 / 下阵」调整布阵 · 城上可布 %d 人" % slots
+		_bottom_hint.text = "招募守城武将自动登城 · 「登城 / 撤下」调整布阵 · 城上可布 %d 人" % slots
 
 
 func _refresh_skills_static() -> void:

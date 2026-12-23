@@ -13,7 +13,7 @@ content/*.json  +  mods/<模组>/content/*.json
    ContentDB      扫描模组 → 按依赖/优先级叠加 → 深合并/追加/删除 → 校验（坏数据丢弃并报错）→ 生成配置镜像
         │
         ├── CurrencyModule   货币：余额、上限、花费、奖励、格式化
-        ├── UpgradeModule    强化：花费曲线、购买、城墙/主将回复
+        ├── UpgradeModule    强化：花费曲线、购买、城墙/出阵武将回复
         ├── HeroModule       武将：招募/升级花费、解锁、技能冷却与动作
         ├── SkillModule      计策：按键、冷却、解锁、花费、动作
         ├── EnemyModule      敌人：外观、颜色、波次缩放后的属性
@@ -91,7 +91,7 @@ content/*.json  +  mods/<模组>/content/*.json
 
 ### 3.4 位置规格（特效 / 范围伤害）
 
-- 关键字：`hero_front`（主将身前）、`hero`、`wall_hero`（施放者站位）、`wall`、`center`、`last_pos` / `last_target`（最近命中点）、`first_target`；
+- 关键字：`hero_front`（出阵武将身前）、`hero`、`wall_hero`（施放者站位）、`wall`、`center`、`last_pos` / `last_target`（最近命中点）、`first_target`；
 - 坐标：`[x, y]` 或 `{"x": 704, "y": 220}`；
 - 许多动作额外支持 `offset` / `from_offset` / `to_offset`：`[dx, dy]`。
 
@@ -138,10 +138,10 @@ content/*.json  +  mods/<模组>/content/*.json
 
 - 花费：`base_cost` 各货币 × `growth ^ 当前等级`（四舍五入）。
 - `effects` 每条引用 `config.json → base_stats` 的一个属性，支持 `add_per_level`、`mul_per_level`（每级乘算）、`set`、`min`、`cap`。
-- `heal_on_buy`：购买后按「上限增量 × ratio」立即修墙（城防线用）；`heal_hero_on_buy`：按「主将上限增量 × 比例」回复主将（主将线用）。
+- `heal_on_buy`：购买后按「上限增量 × ratio」立即修墙（城防线用）；`heal_hero_on_buy`：按「出阵武将上限增量 × 比例」回复出阵武将（出阵武将强化线用）。
 - `max_level` 可选，0/缺省为无上限。
 
-### 4.3 `heroes.json` — 墙上武将
+### 4.3 `heroes.json` — 守城武将
 
 ```json
 {
@@ -162,8 +162,9 @@ content/*.json  +  mods/<模组>/content/*.json
 - `visual` 决定墙上立绘：内置 `zhang_fei` / `zhao_yun` / `huang_zhong` / `zhuge_liang` / `hua_tuo`；**未知值自动使用通用造型**（按 `accent` 上色 + `glyph` 胸字），所以新武将不画图也能直接上场。
 - `role`：`attack`（攻击）/ `buff`（增益）/ `summon`（召唤）/ `support`（辅助），缺省 `attack`。用于武将卡上的角色标签，不限制技能类型。
 - `look`（可选）：数据驱动的通用立绘外观 `{"robe", "trim", "cape", "hat", "beard", "weapon", "weapon_color"}`，没有内置 `visual` 时按此绘制长袍、头饰、胡须与武器（`hat`: band/helmet/taoist/bun/lord/twin_bun/scholar/crown；`beard`: none/short/long/white；`weapon`: bow/blade/staff/fan/sword/scroll/gourd/spear）。省略时退回 `accent` + `glyph` 通用造型。
-- **被动光环武将**：`ability.passive: true` 时 `actions` 可为空，改为提供 `aura` 数组，每条为 `{"stat", "add" / "add_per_level", "mul" / "mul_per_level", "min", "max"}`。光环只在该武将上阵（在 `state.garrison` 中）时生效，多条同类效果先累加 `add`、再累乘 `mul` 并夹在 `min` / `max` 之间。目前支持的 `stat`：`archer_damage`、`archer_crit_chance`、`hero_cooldown`。
-- 上阵与将位：主城有固定数量的将位（`config.hero_slots.positions`），`state.garrison` 与将位一一对应。招募时自动填入首个空位；将位已满则进入后备，可在武将卡上点击「上阵 / 下阵」或点击城墙将位调整。`CastleModule`（`scripts/modules/castle_module.gd`）负责上阵、下阵、换位、后备名单与光环汇总，新增武将无需手动改坐标。
+- **被动光环武将**：`ability.passive: true` 时 `actions` 可为空，改为提供 `aura` 数组，每条为 `{"stat", "add" / "add_per_level", "mul" / "mul_per_level", "min", "max"}`。光环只在该守城武将登城（在 `state.garrison` 中）时生效，多条同类效果先累加 `add`、再累乘 `mul` 并夹在 `min` / `max` 之间。目前支持的 `stat`：`archer_damage`、`archer_crit_chance`、`hero_cooldown`。
+- 守城武将与将位：主城有固定数量的将位（`config.hero_slots.positions`），`state.garrison` 与将位一一对应。城墙上的武将统一称为**守城武将**。招募时自动填入首个空位；将位已满则进入后备，可在武将卡上点击「登城 / 撤下」或点击城墙将位调整。`CastleModule`（`scripts/modules/castle_module.gd`）负责登城、撤下、换位、后备名单与光环汇总，新增守城武将无需手动改坐标。
+- 召唤小兵属于**出阵单位**：在 `summon` 动作的 `unit` 中可用 `engage_range`（索敌范围，相对驻守位）、`max_advance`（最远推进距离）、`preferred_gap`（远程单位与目标保持的间距）控制其自动索敌与活动范围，详见第 5 节与 `config.json → main_hero` 的同类字段。
 
 ### 4.4 `enemies.json` — 敌人与首领
 
@@ -289,7 +290,7 @@ content/*.json  +  mods/<模组>/content/*.json
 | `wave_cleared` | 一波清空 | `wave`, `bonus`, `campaign_cleared` |
 | `enemy_killed` | 任意敌人被击杀 | `type`, `name`, `bounty`, `kills`, `is_boss`, `wave` |
 | `boss_killed` | 首领被击杀（同时也会发 `enemy_killed`） | 同上 |
-| `hero_down` / `hero_revived` | 主将倒下 / 复活 | `wave` |
+| `hero_down` / `hero_revived` | 出阵武将倒下 / 复活 | `wave` |
 | `skill_cast` | 施放计策 | `id`, `wave` |
 | `upgrade_bought` | 购买强化 | `id`, `level`, `wave` |
 | `hero_bought` | 招募或升级武将 | `id`, `recruited`, `level`, `wave` |
@@ -311,7 +312,7 @@ content/*.json  +  mods/<模组>/content/*.json
 | `kills` | 比较字段 | 累计击杀 |
 | `run_time` | 比较字段 | 本局已进行秒数 |
 | `upgrade_level` | `id`, 比较字段 | 某强化等级 |
-| `hero_level` | `id`（`"main"` 为主将强化）, 比较字段 | 某武将等级 |
+| `hero_level` | `id`（`"main"` 为出阵武将强化）, 比较字段 | 某守城武将等级 |
 | `chance` | `p`（0~1） | 概率判定 |
 | `payload` | `key` + `eq/ne/in/truthy` | 事件负载字段 |
 | `stage` | `id` | 当前关卡 id |
@@ -321,7 +322,7 @@ content/*.json  +  mods/<模组>/content/*.json
 ### 4.9 `config.json` — 布局与基础数值
 
 - `layout`：`view_w`、`view_h`、`hud_top_h`、`panel_top_y`、`ground_y`、`wall_x`、`wall_top_y`、`hero_x`、`spawn_x`（同时驱动背景、城墙、站位与 HUD 底栏高度）。
-- `main_hero`：主将 `name`、`glyph`、`revive_time`、`cleave_targets`、`pierce`、`reach`、`block_offset`、`attack_from_x`。
+- `main_hero`：出阵武将（关羽）的 `name`、`glyph`、`revive_time`、`cleave_targets`、`pierce`、`reach`、`block_offset`、`attack_from_x`，以及自动索敌与推进范围：`move_speed`（移动速度）、`max_advance`（最远推进距离，最远推进线 = `layout.hero_x + max_advance`）、`engage_range`（索敌范围，索敌线 = `layout.hero_x + engage_range`）。出阵武将与召唤小兵共用 `DeployModule`（`scripts/modules/deploy_module.gd`）的索敌与站位计算：在驻守位 `home_x` 与最远推进线 `max_x` 之间移动，只响应索敌线内的敌人，没有目标时回到驻守位。
 - `archers`：`count`、`range_x`、`spots`（弓手站位；数量与站位不一致时自动按 `count` 均分）。
 - `hero_slots.positions`：城墙将位坐标数组 `[[x, y], ...]`，下标即 `state.garrison` 的槽位下标（基础内容为 15 个：上排 8 个 y=342，下排 7 个 y=448 并绕开城门拱洞）。省略时回退为同样的两层木台 15 个默认将位。
 - `base_stats`：所有强化的基础属性（`wall_max_hp`、`archer_damage`、`archer_interval`、`archer_crit_chance`、`archer_crit_mult`、`archer_pierce`、`hero_max_hp`、`hero_damage`、`hero_interval`）。新增强化只能引用这里已有的属性名。
@@ -362,8 +363,8 @@ content/*.json  +  mods/<模组>/content/*.json
 ]
 ```
 
-- **动画名**：`idle`（待机）、`walk`（行走，仅敌人）、`attack`（攻击，敌人 / 主将）、`down`（负伤，仅主将）。缺失时自动回退：`attack → walk → idle`、`walk → idle`、`down → idle`。
-- **接入范围**：敌人（`enemy.gd`：按移动 / 攻击状态切 `walk` / `attack` / `idle`，叠加受击闪白与死亡补间）、墙上武将（`castle_view.gd`：`idle` 帧动画，每个贴图武将使用独立子节点以支持 `nearest`）、主将（`hero_unit.gd`：`idle` / `attack` / `down`）。背景、特效、投射物仍为矢量绘制。
+- **动画名**：`idle`（待机）、`walk`（行走，敌人 / 出阵武将）、`attack`（攻击，敌人 / 出阵武将）、`down`（负伤，仅出阵武将）。缺失时自动回退：`attack → walk → idle`、`walk → idle`、`down → idle`。
+- **接入范围**：敌人（`enemy.gd`：按移动 / 攻击状态切 `walk` / `attack` / `idle`，叠加受击闪白与死亡补间）、守城武将（`castle_view.gd`：`idle` 帧动画，每个贴图武将使用独立子节点以支持 `nearest`）、出阵武将（`hero_unit.gd`：`idle` / `walk` / `attack` / `down`）。背景、特效、投射物仍为矢量绘制。
 - **回退**：`visuals.json` 没有对应记录、贴图文件不存在或记录校验失败（`ContentDB` 报错并丢弃该条）时，自动使用原有的 `_draw()` 矢量绘制，不会崩溃。
 - **模组**：模组可自带 `sprites/` 目录并在自己的 `content/visuals.json` 中新增或覆盖任意 `visual`（同 `id` 深合并，`{"id": "...", "remove": true}` 可移除）。内置模组路径写 `res://mods/<id>/sprites/…`，用户模组写 `user://mods/<id>/sprites/…`。
 - **像素画**：把 `filter` 设为 `nearest`（只作用于该贴图节点，不影响矢量绘制与字体）；`scale` 用整数倍（如 `2.0`）保持像素清晰。
@@ -387,9 +388,9 @@ content/*.json  +  mods/<模组>/content/*.json
 | | `arrow_volley` | `count`, `range_x`, `damage`, `pierce`, `from`, `from_offset`, `source`, `sound`, `volume_db`, `pitch`（对射程内最前的 `count` 个敌人各射一箭，箭矢追踪命中） |
 | | `chain_lightning` | `targets`, `jump_radius`, `damage`, `pierce`, `falloff`, `stun`, `color`, `width`, `life`, `from`, `from_offset`, `source`（从最前敌人起在附近敌人间跳跃，每跳伤害乘 `falloff`，命中可附带眩晕） |
 | | `arcane_burst` | `target`(densest/front), `radius`, `max_x`, `offset`, `damage`, `pierce`, `slow`, `slow_time`, `source`（范围伤害并施加减速，减速同时降低移动与攻击频率） |
-| 召唤 | `summon` | `count`, `from`, `unit`：`kind`(melee/ranged), `name`, `glyph`, `color`, `hp`, `damage`, `interval`, `speed`, `duration`, `reach`, `scale`, `max_active`, `hold_offset`, `range_x`, `pierce`（数值支持 `{base, per_level}` 成长；近战小兵前出拦截，远程小兵在主将身后射击，受 `duration` 与 `max_active` 限制） |
+| 召唤 | `summon` | `count`, `from`, `unit`：`kind`(melee/ranged), `name`, `glyph`, `color`, `hp`, `damage`, `interval`, `speed`, `duration`, `reach`, `scale`, `max_active`, `hold_offset`, `range_x`, `pierce`, `engage_range`, `max_advance`, `preferred_gap`（数值支持 `{base, per_level}` 成长；小兵为出阵单位，驻守位 `wall_x + 16 + hold_offset`，只索敌 `home_x + engage_range` 内的敌人并最多推进 `max_advance`，近战停在目标左侧交战、远程在 `range_x` 内放箭，受 `duration` 与 `max_active` 限制） |
 | 治疗 | `heal_wall` | `flat`, `ratio`（× 城墙上限） |
-| | `heal_hero` | `flat`, `percent`（× 主将上限） |
+| | `heal_hero` | `flat`, `percent`（× 出阵武将上限） |
 | 增益 | `buff` | `kind: "arrow_rain"`：`time`, `rate`, `extra_interval`, `extra_start`；`kind: "drum"`：`time`, `dmg_mult`, `speed_mult`；`kind: "rally"`：`time`, `dmg_mult`, `speed_mult`（全军伤害与攻速增益）；`kind: "haste"`：`time`, `speed_mult`, `cd_mult`（攻速提升并缩短武将技能冷却）。`rally` / `haste` 与战鼓、箭雨彼此叠乘 |
 | 特效 | `fx_ring` | `pos`, `offset`, `r0`, `r1`, `color`, `life`, `width` |
 | | `fx_streak` | `from`, `from_offset`, `to`, `to_offset`, `color`, `width`, `life` |
@@ -548,7 +549,7 @@ python tools/gen_assets.py
 | 概览 | 各内容表记录数、基础内容包信息、模组启用状态、校验结果、当前生效内容包顺序、所有路径一览 |
 | 基础内容（货币/强化/武将/敌人/计策/公告/事件/视觉） | 左侧列表 + 搜索；**结构化表单**与**完整 JSON** 双模式双向同步；新建 / 保存 / 撤销 / 删除；列表上直接标出「被模组覆盖 / 未生效」 |
 | 关卡 | `defaults`（波数、无尽、成长系数、清场奖励、首领间隔、波次池、首领轮换…）、`default_stage`、`stages` 增删改；单关可覆盖默认字段（留空即继承） |
-| 配置 / 内容包 | `config.json`（布局、主将、弓手、`base_stats`、提前迎战…）与 `pack.json` 的通用对象表单（数字/文本/布尔/数组 JSON），支持新增/删除任意字段 |
+| 配置 / 内容包 | `config.json`（布局、出阵武将、弓手、`base_stats`、提前迎战…）与 `pack.json` 的通用对象表单（数字/文本/布尔/数组 JSON），支持新增/删除任意字段 |
 | 模组管理 | 新建（内置 `mods/` 或用户 `user://mods`，可选依赖模组）、启停开关（写 `user://mods.json`）、复制、删除（带确认） |
 | 模组内容编辑 | `mod.json` 清单编辑；各内容表与关卡/配置分标签页编辑；**新建记录**（new）、**覆盖基础条目**（选一条基础记录复制进模组，自动标为 patch）、**删除基础条目**（`{"id", "remove": true}`）、删除模组内容文件；列表标注 新增/覆盖/删除 |
 | 合并预览 | 模拟 ContentDB：加载顺序、每张表合并后的最终记录与来源徽章、点击行展开完整 JSON、`levels.defaults` 已并入各关；列出合并错误/警告 |

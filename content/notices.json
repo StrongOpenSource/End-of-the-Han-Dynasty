@@ -12,7 +12,7 @@
     "placement": "title",
     "priority": 8,
     "title": "守城要诀",
-    "body": "弓弩只及近处：主将挡在阵前，城墙才得安稳；城墙破损时优先点「城防」。",
+    "body": "弓弩只及近处：出阵武将在阵前迎敌，城墙才得安稳；城墙破损时优先点「城防」。",
     "color": "#e0b04a"
   },
   {
@@ -51,7 +51,7 @@
     "id": "hero_tip",
     "placement": "play",
     "style": "toast",
-    "text": "武将登城后会自动施展绝技",
+    "text": "守城武将登城后会自动施展绝技",
     "color": "#f2e6cf",
     "duration": 2.0
   },

@@ -729,6 +729,10 @@ func _op_summon(a: Dictionary, ctx: Dictionary) -> void:
 		"scale": maxf(0.3, val(u.get("scale", 0.8), ctx)),
 		"max_active": maxi(1, int(u.get("max_active", 8))),
 		"hold_offset": val(u.get("hold_offset", 48.0), ctx),
+		# 出阵单位的索敌与推进范围（见 DeployModule / main._update_minions）。
+		"engage_range": maxf(20.0, val(u.get("engage_range", 260.0), ctx)),
+		"max_advance": maxf(0.0, val(u.get("max_advance", 130.0), ctx)),
+		"preferred_gap": maxf(0.0, val(u.get("preferred_gap", 90.0), ctx)),
 		"range_x": val(u.get("range_x", db.archer_range_x), ctx),
 		"pierce": val(u.get("pierce", 0.0), ctx),
 		"owner_id": String(ctx.get("hero_id", "")),

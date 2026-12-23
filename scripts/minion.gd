@@ -1,8 +1,8 @@
 class_name Minion
 extends Node2D
-## A summoned helper that fights on its own for a limited time.
-## Combat logic (movement, targeting, attacking) lives in main.gd `_update_minions`;
-## this node stores its stats and draws a small soldier in its owner's colour.
+## 出阵单位：由守城武将召唤的小兵，拥有独立的自动索敌与推进范围。
+## 索敌与移动逻辑在 main.gd `_update_minions`（配合 DeployModule 计算）；
+## 本节点保存自身属性并绘制所属武将配色的小兵。
 
 const FONT_BODY: Font = preload("res://assets/fonts/HanmoHand.ttf")
 
@@ -21,6 +21,18 @@ var pierce: float = 0.0
 var body_scale: float = 0.8
 var hold_offset: float = 48.0
 var range_x: float = 660.0
+## 出阵单位的驻守位（home_x）与最远推进线（max_x）：无目标时回到 home_x，
+## 索敌时最多推进到 max_x，不会一路追到战场最右侧。
+var home_x: float = 0.0
+var max_x: float = 0.0
+## 索敌范围：只响应 x <= home_x + engage_range 的敌人（远程单位同时受 range_x 限制）。
+var engage_range: float = 260.0
+var max_advance: float = 130.0
+## 远程单位与目标保持的理想间距；近战单位停在目标左侧 reach + 14 处。
+var preferred_gap: float = 90.0
+var stop_gap: float = 74.0
+## 同批召唤时的横向错位，避免多个小兵完全重叠。
+var lane_offset: float = 0.0
 var duration: float = 12.0
 var life: float = 12.0
 var attack_timer: float = 0.0
@@ -47,11 +59,25 @@ func setup(spec: Dictionary, spawn_pos: Vector2) -> void:
 	body_scale = float(spec.get("scale", 0.8))
 	hold_offset = float(spec.get("hold_offset", 48.0))
 	range_x = float(spec.get("range_x", 660.0))
+	home_x = float(spec.get("home_x", spawn_pos.x))
+	max_advance = maxf(0.0, float(spec.get("max_advance", 130.0)))
+	max_x = float(spec.get("max_x", home_x + max_advance))
+	engage_range = maxf(20.0, float(spec.get("engage_range", 260.0)))
+	preferred_gap = maxf(0.0, float(spec.get("preferred_gap", 90.0)))
+	stop_gap = reach + 14.0
 	duration = maxf(1.0, float(spec.get("duration", 12.0)))
 	life = duration
 	attack_timer = interval * 0.4
 	position = spawn_pos
 	queue_redraw()
+
+
+## 索敌线：只响应 x <= acquire_x 的敌人；远程单位另受射击距离 range_x 限制。
+func acquire_x() -> float:
+	var ax: float = home_x + engage_range
+	if kind == "ranged":
+		return minf(ax, range_x)
+	return ax
 
 
 func start_attack() -> void:

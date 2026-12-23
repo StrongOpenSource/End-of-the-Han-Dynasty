@@ -1,6 +1,6 @@
 class_name HeroUnit
 extends Node2D
-## 关羽 — the melee general standing in front of the wall. Purely visual; main.gd owns HP/combat.
+## 关羽 — 出阵武将：站在城墙外阵前、自动索敌迎敌。Purely visual; main.gd owns HP/combat/movement.
 
 const FONT_BODY: Font = preload("res://assets/fonts/HanmoHand.ttf")
 const FONT_SERIF: Font = preload("res://assets/fonts/HanmoHand.ttf")
@@ -12,6 +12,8 @@ var down_left: float = 0.0
 var swing_timer: float = 0.0
 var hit_flash: float = 0.0
 var drum_aura: bool = false
+var moving: bool = false
+var walk_time: float = 0.0
 var visuals: VisualLibrary = null
 var visual_id: String = "guan_yu"
 var _time: float = 0.0
@@ -53,6 +55,8 @@ func set_down(is_down: bool, seconds: float = 0.0) -> void:
 
 func tick_visual(dt: float) -> void:
 	_time += dt
+	if moving and not down:
+		walk_time += dt
 	if swing_timer > 0.0:
 		swing_timer = maxf(0.0, swing_timer - dt)
 	if hit_flash > 0.0:
@@ -67,7 +71,9 @@ func tick_visual(dt: float) -> void:
 
 func _draw() -> void:
 	var s: float = 1.28
-	var bob: float = 0.0 if down else sin(_time * 3.0) * 1.2
+	var bob: float = 0.0
+	if not down:
+		bob = absf(sin(walk_time * 9.0)) * 2.4 if moving else sin(_time * 3.0) * 1.2
 	# shadow
 	_ellipse(Vector2(0, 2), 24.0 * s, 6.0 * s, Color(0, 0, 0, 0.36))
 	if drum_aura and not down:
@@ -80,6 +86,8 @@ func _draw() -> void:
 			anim = "down"
 		elif swing_timer > 0.0:
 			anim = "attack"
+		elif moving:
+			anim = "walk"
 		var frame: Dictionary = visuals.frame_for(visual_id, anim, _time)
 		if not frame.is_empty():
 			draw_set_transform(Vector2(0.0, bob), 0.0, Vector2.ONE)
@@ -97,11 +105,12 @@ func _draw() -> void:
 
 
 func _draw_standing(s: float) -> void:
-	# legs & boots
-	draw_line(Vector2(-7 * s, -20 * s), Vector2(-8 * s, 0), Color("#24302b"), 7.0 * s)
-	draw_line(Vector2(7 * s, -20 * s), Vector2(8 * s, 0), Color("#24302b"), 7.0 * s)
-	draw_line(Vector2(-12 * s, -1), Vector2(-3 * s, -1), Color("#1a1512"), 5.0 * s)
-	draw_line(Vector2(4 * s, -1), Vector2(13 * s, -1), Color("#1a1512"), 5.0 * s)
+	# legs & boots (stride when marching out to meet the enemy)
+	var stride: float = sin(walk_time * 11.0) * 6.0 * s if moving else 0.0
+	draw_line(Vector2(-7 * s, -20 * s), Vector2(-8 * s - stride * 0.5, 0), Color("#24302b"), 7.0 * s)
+	draw_line(Vector2(7 * s, -20 * s), Vector2(8 * s + stride * 0.5, 0), Color("#24302b"), 7.0 * s)
+	draw_line(Vector2(-12 * s - stride * 0.5, -1), Vector2(-3 * s - stride * 0.5, -1), Color("#1a1512"), 5.0 * s)
+	draw_line(Vector2(4 * s + stride * 0.5, -1), Vector2(13 * s + stride * 0.5, -1), Color("#1a1512"), 5.0 * s)
 	# flowing green cape behind
 	draw_colored_polygon(PackedVector2Array([
 		Vector2(-8 * s, -58 * s), Vector2(-30 * s, -34 * s), Vector2(-24 * s, -8 * s), Vector2(-4 * s, -22 * s),
@@ -179,6 +188,9 @@ func _draw_down_pose(s: float) -> void:
 func _draw_overhead(s: float) -> void:
 	var top: float = -104.0 * s
 	var hero_name: String = ContentDB.shared().main_hero_name
+	# 出阵武将 tag (distinguishes the field general from 守城武将 on the wall)
+	draw_string_outline(FONT_BODY, Vector2(-60, top - 17.0), "出阵武将", HORIZONTAL_ALIGNMENT_CENTER, 120, 12, 3, Color(0.05, 0.04, 0.05, 0.9))
+	draw_string(FONT_BODY, Vector2(-60, top - 17.0), "出阵武将", HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Color("#e6c98a"))
 	# name
 	draw_string_outline(FONT_SERIF, Vector2(-60, top), hero_name, HORIZONTAL_ALIGNMENT_CENTER, 120, 17, 4, Color(0.05, 0.04, 0.05, 0.9))
 	draw_string(FONT_SERIF, Vector2(-60, top), hero_name, HORIZONTAL_ALIGNMENT_CENTER, 120, 17, Color("#f0cf7a"))

@@ -48,6 +48,9 @@ var hero_alive: bool = true
 var hero_hp: float = 300.0
 var hero_attack_timer: float = 0.0
 var hero_down_timer: float = 0.0
+## 出阵武将（关羽）当前的 x 坐标与移动状态：自动索敌时在驻守位与最远推进线之间移动。
+var hero_x: float = 0.0
+var hero_moving: bool = false
 var archer_timers: Array[float] = []
 var hero_timers: Dictionary = {}
 var skill_cooldowns: Dictionary = {}
@@ -214,7 +217,8 @@ func _build_scene() -> void:
 
 	hero_unit = HeroUnit.new()
 	hero_unit.name = "MainHero"
-	hero_unit.position = Vector2(db.hero_x, db.ground_y)
+	hero_x = db.hero_x
+	hero_unit.position = Vector2(hero_x, db.ground_y)
 	hero_unit.visible = false
 	units_root.add_child(hero_unit)
 	hero_unit.configure_visuals(visuals, _main_hero_visual())
@@ -454,6 +458,10 @@ func _clear_battlefield() -> void:
 	spawn_queue.clear()
 	spawn_index = 0
 	wave_time = 0.0
+	hero_x = db.hero_x
+	hero_moving = false
+	hero_unit.position = Vector2(hero_x, db.ground_y)
+	hero_unit.moving = false
 	hero_unit.visible = false
 	hero_unit.drum_aura = false
 	hero_unit.set_down(false)
@@ -468,8 +476,11 @@ func _reset_runtime_for_run() -> void:
 	hero_hp = state.hero_max_hp()
 	hero_attack_timer = 0.0
 	hero_down_timer = 0.0
+	hero_x = db.hero_x
+	hero_moving = false
 	hero_unit.visible = true
-	hero_unit.position = Vector2(db.hero_x, db.ground_y)
+	hero_unit.position = Vector2(hero_x, db.ground_y)
+	hero_unit.moving = false
 	hero_unit.set_down(false)
 	hero_unit.set_hp(hero_hp, state.hero_max_hp())
 	hero_unit.drum_aura = false
@@ -942,6 +953,7 @@ func _cd_mult() -> float:
 
 func _update_hero(dt: float) -> void:
 	if hero_alive:
+		_update_deployed_hero(dt)
 		hero_attack_timer -= dt
 		if hero_attack_timer <= 0.0:
 			var acted: bool = _hero_attack()
@@ -949,33 +961,65 @@ func _update_hero(dt: float) -> void:
 			if not acted:
 				hero_attack_timer = minf(hero_attack_timer, 0.15)
 	else:
+		hero_moving = false
 		hero_down_timer -= dt
 		hero_unit.down_left = maxf(hero_down_timer, 0.0)
 		if hero_down_timer <= 0.0:
 			hero_alive = true
 			hero_hp = state.hero_max_hp()
+			# 重整旗鼓：回到阵前驻守位再战。
+			hero_x = db.hero_x
+			hero_unit.position = Vector2(hero_x, db.ground_y)
 			hero_unit.set_down(false)
 			hero_unit.set_hp(hero_hp, state.hero_max_hp())
 			fx.add_ring(hero_unit.position + Vector2(0.0, -40.0), 16.0, 90.0, Color(0.6, 0.95, 0.65, 0.8), 0.45, 5.0)
 			fx.add_text(hero_unit.position + Vector2(0.0, -130.0), "%s再战!" % db.main_hero_name, Color("#9ae08a"), 20, 1.0, -34.0, 10.0, true)
 			audio.play("heal", -8.0)
 			emit_event("hero_revived", {"wave": state.wave})
+	hero_unit.moving = hero_moving and hero_alive
 	hero_unit.tick_visual(dt)
+
+
+## 出阵武将（关羽）的最远推进线：驻守位 + main_hero.max_advance。
+func hero_max_x() -> float:
+	return db.hero_x + maxf(0.0, float(db.main_hero.get("max_advance", 190.0)))
+
+
+## 出阵武将（关羽）的索敌线：只响应 x <= 驻守位 + main_hero.engage_range 的敌人。
+func hero_acquire_x() -> float:
+	return db.hero_x + maxf(0.0, float(db.main_hero.get("engage_range", 280.0)))
+
+
+## 出阵武将的自动索敌与推进：在索敌线内选取最近的敌人，向其推进（最多到最远推进线），
+## 停在目标左侧 block_offset 处交战；没有目标时返回阵前驻守位 db.hero_x。
+func _update_deployed_hero(dt: float) -> void:
+	var mh: Dictionary = db.main_hero
+	var home_x: float = db.hero_x
+	var max_x: float = hero_max_x()
+	var target: Enemy = DeployModule.pick_target(hero_x, enemies, hero_acquire_x())
+	var desired_x: float = home_x
+	if target != null:
+		desired_x = DeployModule.melee_desired_x(home_x, max_x, target.position.x, float(mh.get("block_offset", 46.0)))
+	var step: float = float(mh.get("move_speed", 115.0)) * _speed_mult() * dt
+	var before: float = hero_x
+	hero_x = DeployModule.step_toward_x(hero_x, desired_x, step)
+	hero_moving = absf(hero_x - before) > 0.001
+	hero_unit.position = Vector2(hero_x, db.ground_y)
 
 
 func _hero_attack() -> bool:
 	if not hero_alive:
 		return false
 	var mh: Dictionary = db.main_hero
-	var from_x: float = db.hero_x - float(mh.get("attack_from_x", 64.0))
-	var to_x: float = db.hero_x + float(mh.get("reach", 96.0))
+	var from_x: float = hero_x - float(mh.get("attack_from_x", 64.0))
+	var to_x: float = hero_x + float(mh.get("reach", 96.0))
 	var targets: Array[Enemy] = []
 	for e in enemies:
 		if e.alive and e.position.x >= from_x and e.position.x <= to_x:
 			targets.append(e)
 	if targets.is_empty():
 		return false
-	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.x < b.position.x)
+	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool: return absf(a.position.x - hero_x) < absf(b.position.x - hero_x))
 	var dmg: float = state.hero_damage() * _hero_dmg_mult()
 	var count: int = mini(int(mh.get("cleave_targets", 3)), targets.size())
 	var pierce: float = float(mh.get("pierce", 0.25))
@@ -1002,7 +1046,7 @@ func _damage_hero(amount: float) -> void:
 		hero_alive = false
 		hero_down_timer = float(db.main_hero.get("revive_time", 6.0))
 		hero_unit.set_down(true, hero_down_timer)
-		fx.add_text(hero_unit.position + Vector2(0.0, -128.0), "主将负伤!", Color("#ffd166"), 22, 1.2, -30.0, 10.0, true)
+		fx.add_text(hero_unit.position + Vector2(0.0, -128.0), "出阵武将负伤!", Color("#ffd166"), 22, 1.2, -30.0, 10.0, true)
 		add_trauma(0.45)
 		audio.play("shout", -8.0, 0.8)
 		emit_event("hero_down", {"wave": state.wave})
@@ -1161,11 +1205,20 @@ func spawn_minions(count: int, spec: Dictionary, from_pos: Vector2) -> int:
 	var base_x: float = db.wall_x + 16.0
 	if from_pos.x > db.wall_x - 4.0 and from_pos.x < db.wall_x + 40.0:
 		base_x = from_pos.x + 6.0
+	# 出阵小兵有自己的驻守位与最远推进线（home_x → max_x），由 DeployModule 统一计算索敌与站位。
+	var home_x: float = db.wall_x + 16.0 + float(spec.get("hold_offset", 48.0))
+	var max_advance: float = maxf(0.0, float(spec.get("max_advance", 130.0)))
+	spec["home_x"] = home_x
+	spec["max_x"] = home_x + max_advance
 	var spawned: int = 0
 	for i in can_spawn:
 		var m := Minion.new()
 		m.setup(spec, Vector2(base_x, db.ground_y + _rng.randf_range(-4.0, 4.0)))
-		m.position.x += float(i) * 12.0 - float(can_spawn - 1) * 6.0
+		var lane: float = float(i) * 12.0 - float(can_spawn - 1) * 6.0
+		m.lane_offset = lane
+		m.home_x += lane
+		m.max_x += lane
+		m.position.x += lane
 		units_root.add_child(m)
 		minions.append(m)
 		fx.add_burst(m.position + Vector2(0.0, -24.0), m.color, 8, 110.0, 0.4, 2.8, -40.0, "spark")
@@ -1176,9 +1229,6 @@ func spawn_minions(count: int, spec: Dictionary, from_pos: Vector2) -> int:
 func _update_minions(dt: float) -> void:
 	if minions.is_empty():
 		return
-	var hero_block_x: float = db.hero_x + float(db.main_hero.get("block_offset", 46.0))
-	var wall_block_x: float = db.wall_x + db.wall_block_offset
-	var front_block_x: float = hero_block_x if hero_alive else wall_block_x
 	var speed_mult: float = _speed_mult()
 	var dmg_mult: float = _damage_mult()
 	for m in minions:
@@ -1188,49 +1238,37 @@ func _update_minions(dt: float) -> void:
 		if m.life <= 0.0:
 			m.expire()
 			continue
-		var moving: bool = false
+		# 出阵小兵独立索敌：只响应自己索敌线内的敌人；无目标时返回自己的驻守位。
+		var target: Enemy = DeployModule.pick_target(m.position.x, enemies, m.acquire_x())
+		var desired_x: float = m.home_x
+		if target != null:
+			if m.kind == "ranged":
+				desired_x = DeployModule.ranged_desired_x(m.home_x, m.max_x, target.position.x, m.preferred_gap + m.lane_offset)
+			else:
+				desired_x = DeployModule.melee_desired_x(m.home_x, m.max_x, target.position.x, m.stop_gap + m.lane_offset)
+		var before_x: float = m.position.x
+		m.position.x = DeployModule.step_toward_x(m.position.x, desired_x, m.speed * speed_mult * dt)
+		var moving: bool = absf(m.position.x - before_x) > 0.001
 		m.attack_timer -= dt * speed_mult
-		if m.kind == "ranged":
-			# Ranged helpers hold position just behind the main hero and shoot the front enemy.
-			var home_x: float = maxf(db.wall_x + 14.0, front_block_x - 26.0 - m.hold_offset)
-			if absf(m.position.x - home_x) > 4.0:
-				m.position.x = move_toward(m.position.x, home_x, m.speed * speed_mult * dt)
-				moving = true
-			var target: Enemy = _front_enemy_for_minion(m.range_x)
-			if target != null and m.attack_timer <= 0.0:
-				m.attack_timer = m.interval
-				m.start_attack()
-				var proj := Projectile.new()
-				proj.setup_arrow(m.position + Vector2(8.0, -26.0 * m.body_scale), target, m.damage * dmg_mult, m.pierce, false, "minion")
-				proj_root.add_child(proj)
-				projectiles.append(proj)
-		else:
-			# Melee helpers advance ahead of the main hero and cut down the nearest enemy.
-			var hold_x: float = front_block_x + m.hold_offset
-			var target2: Enemy = _front_enemy_for_minion(INF)
-			if m.position.x < hold_x:
-				m.position.x = move_toward(m.position.x, hold_x, m.speed * speed_mult * dt)
-				moving = true
-			if target2 != null and m.attack_timer <= 0.0:
-				var gap: float = target2.position.x - m.position.x
-				if gap <= m.reach + target2.radius + 12.0:
+		if target != null and m.attack_timer <= 0.0:
+			if m.kind == "ranged":
+				if target.position.x <= m.range_x:
 					m.attack_timer = m.interval
 					m.start_attack()
-					_damage_enemy(target2, m.damage * dmg_mult, m.pierce, false, "minion")
-					fx.add_streak(m.position + Vector2(10.0, -26.0 * m.body_scale), target2.position + Vector2(0.0, -30.0 * target2.body_scale), Color(m.color.r, m.color.g, m.color.b, 0.8), 2.6, 0.12)
+					var proj := Projectile.new()
+					proj.setup_arrow(m.position + Vector2(8.0, -26.0 * m.body_scale), target, m.damage * dmg_mult, m.pierce, false, "minion")
+					proj_root.add_child(proj)
+					projectiles.append(proj)
+			else:
+				var gap: float = absf(target.position.x - m.position.x)
+				if gap <= m.reach + target.radius + 12.0:
+					m.attack_timer = m.interval
+					m.start_attack()
+					_damage_enemy(target, m.damage * dmg_mult, m.pierce, false, "minion")
+					fx.add_streak(m.position + Vector2(10.0, -26.0 * m.body_scale), target.position + Vector2(0.0, -30.0 * target.body_scale), Color(m.color.r, m.color.g, m.color.b, 0.8), 2.6, 0.12)
 					audio.play("hit", -24.0, _rng.randf_range(0.95, 1.15))
 		m.tick_visual(dt, moving)
 	minions = minions.filter(func(m: Minion) -> bool: return is_instance_valid(m) and m.alive)
-
-
-func _front_enemy_for_minion(max_x: float = INF) -> Enemy:
-	var best: Enemy = null
-	var best_x: float = INF
-	for e in enemies:
-		if e.alive and e.position.x <= max_x and e.position.x < best_x:
-			best_x = e.position.x
-			best = e
-	return best
 
 
 # =====================================================================
@@ -1347,7 +1385,7 @@ func _resolve_projectile(proj: Projectile) -> void:
 func _update_enemies(dt: float) -> void:
 	if enemies.is_empty():
 		return
-	var hero_block_x: float = db.hero_x + float(db.main_hero.get("block_offset", 46.0))
+	var hero_block_x: float = DeployModule.block_x(hero_x, float(db.main_hero.get("block_offset", 46.0)))
 	var wall_block_x: float = db.wall_x + db.wall_block_offset
 	for e in enemies:
 		if not e.alive:

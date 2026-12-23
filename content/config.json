@@ -20,7 +20,10 @@
     "pierce": 0.25,
     "reach": 96.0,
     "block_offset": 46.0,
-    "attack_from_x": 64.0
+    "attack_from_x": 64.0,
+    "move_speed": 115.0,
+    "max_advance": 190.0,
+    "engage_range": 280.0
   },
   "wall": {
     "block_offset": 24.0

@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_test_content_load()
 	_test_modules()
 	_test_castle_module()
+	_test_deploy_module()
 	_test_content_overlay()
 	_test_mod_dependencies()
 	_test_validation_drops()
@@ -501,6 +502,59 @@ func _test_castle_module() -> void:
 	rs_aura.heroes["zhang_fei"] = 1
 	castle.assign(rs_aura, "zhang_fei")
 	_ok(castle.aura_stats(rs_aura).is_empty(), "non-aura hero adds no aura stats")
+
+
+class FakeEnemy extends RefCounted:
+	var position: Vector2 = Vector2.ZERO
+	var alive: bool = true
+
+	func _init(x: float, is_alive: bool = true) -> void:
+		position = Vector2(x, 0.0)
+		alive = is_alive
+
+
+func _test_deploy_module() -> void:
+	# --- Target picking: nearest living enemy inside the acquire line ---
+	var enemies: Array = [
+		FakeEnemy.new(700.0), FakeEnemy.new(620.0), FakeEnemy.new(500.0, false), FakeEnemy.new(640.0),
+	]
+	var picked: Variant = DeployModule.pick_target(400.0, enemies, 660.0)
+	_ok(picked != null and absf(float(picked.position.x) - 620.0) < 0.01, "pick_target selects the nearest living enemy within the acquire line")
+	_ok(DeployModule.pick_target(400.0, enemies, 600.0) == null, "pick_target ignores enemies beyond the acquire line")
+	_ok(DeployModule.pick_target(400.0, [FakeEnemy.new(500.0, false)], 660.0) == null, "pick_target ignores dead enemies")
+	var tie: Array = [FakeEnemy.new(500.0), FakeEnemy.new(300.0)]
+	var tied: Variant = DeployModule.pick_target(400.0, tie, 660.0)
+	_ok(tied != null and absf(float(tied.position.x) - 300.0) < 0.01, "pick_target breaks ties toward the front (smaller x)")
+	_eq(DeployModule.pick_target(400.0, [], 660.0), null, "pick_target returns null with no enemies")
+	_ok(DeployModule.pick_target(400.0, [FakeEnemy.new(100.0)], 660.0, 200.0) == null, "pick_target respects min_x")
+	# --- Desired positions clamp between home line and max advance line ---
+	_ok(absf(DeployModule.melee_desired_x(382.0, 572.0, 600.0, 46.0) - 554.0) < 0.01, "melee desired x stops stop_gap left of the target")
+	_ok(absf(DeployModule.melee_desired_x(382.0, 572.0, 660.0, 46.0) - 572.0) < 0.01, "melee desired x clamps at max advance")
+	_ok(absf(DeployModule.melee_desired_x(382.0, 572.0, 420.0, 46.0) - 382.0) < 0.01, "melee desired x clamps at the home line")
+	_ok(absf(DeployModule.ranged_desired_x(394.0, 504.0, 620.0, 90.0) - 504.0) < 0.01, "ranged desired x clamps at max advance")
+	_ok(absf(DeployModule.ranged_desired_x(394.0, 504.0, 440.0, 90.0) - 394.0) < 0.01, "ranged desired x clamps at the home line")
+	_ok(absf(DeployModule.ranged_desired_x(394.0, 504.0, 560.0, 90.0) - 470.0) < 0.01, "ranged desired x keeps preferred gap")
+	# --- Step / block helpers ---
+	_ok(absf(DeployModule.step_toward_x(400.0, 500.0, 30.0) - 430.0) < 0.01, "step_toward_x moves by step")
+	_ok(absf(DeployModule.step_toward_x(495.0, 500.0, 30.0) - 500.0) < 0.01, "step_toward_x never overshoots")
+	_eq(DeployModule.step_toward_x(400.0, 500.0, -5.0), 400.0, "negative step is ignored")
+	_ok(absf(DeployModule.block_x(500.0, 46.0) - 546.0) < 0.01, "block_x adds block_offset")
+	# --- Content fields that drive deploy ranges ---
+	var db: ContentDB = ContentDB.shared()
+	_ok(float(db.main_hero.get("move_speed", 0.0)) > 0.0, "main_hero has move_speed")
+	_ok(float(db.main_hero.get("max_advance", 0.0)) > 0.0, "main_hero has max_advance")
+	_ok(float(db.main_hero.get("engage_range", 0.0)) > 0.0, "main_hero has engage_range")
+	_ok(db.hero_x + float(db.main_hero.get("max_advance", 0.0)) < db.archer_range_x, "hero max advance line stays inside archer range")
+	_ok(db.hero_x + float(db.main_hero.get("engage_range", 0.0)) >= db.archer_range_x, "hero acquire line reaches the archer range line")
+	for hid in ["zuo_ci", "sun_ce", "liu_bei"]:
+		var unit: Dictionary = {}
+		for a in db.hero_def(hid).get("ability", {}).get("actions", []):
+			if String(a.get("op", "")) == "summon":
+				unit = a.get("unit", {})
+		_ok(not unit.is_empty(), "%s has a summon unit" % hid)
+		_ok(float(unit.get("engage_range", 0.0)) > 0.0, "%s summon has engage_range" % hid)
+		_ok(float(unit.get("max_advance", 0.0)) > 0.0, "%s summon has max_advance" % hid)
+		_ok(unit.has("preferred_gap"), "%s summon has preferred_gap" % hid)
 
 
 func _test_content_overlay() -> void:

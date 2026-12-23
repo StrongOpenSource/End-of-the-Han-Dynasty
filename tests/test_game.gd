@@ -50,6 +50,8 @@ func _initialize() -> void:
 	_test_castle_abilities()
 	_test_castle_summons()
 	_test_castle_buffs_and_aura()
+	_test_deployed_hero()
+	_test_minion_targeting()
 	_test_example_mod()
 	_test_autoplay()
 
@@ -677,7 +679,7 @@ func _test_castle_summons() -> void:
 		_eq(m.kind, "melee", "sun_ce retainers are melee")
 		_eq(m.display_name, "江东子弟", "sun_ce retainer name")
 
-	# 刘备「桃园义从」: two ranged archers that hold behind the main hero and shoot.
+	# 刘备「桃园义从」: two ranged 出阵 units with their own acquire line and advance cap.
 	_fresh_castle(["liu_bei"])
 	var mark: Enemy = _place_enemy(620.0, 0.0)
 	var proj_before: int = _main.projectiles.size()
@@ -692,9 +694,9 @@ func _test_castle_summons() -> void:
 		t2 += 0.05
 	_ok(_main.projectiles.size() > proj_before, "ranged minions shoot at enemies in range")
 	var m0: Minion = _main.minions[0]
-	var hero_block_x: float = _main.db.hero_x + float(_main.db.main_hero.get("block_offset", 46.0))
-	var expected_home: float = maxf(_main.db.wall_x + 14.0, hero_block_x - 26.0 - m0.hold_offset)
-	_ok(absf(m0.position.x - expected_home) < 6.0, "ranged minion advances to its firing line (%.1f vs %.1f)" % [m0.position.x, expected_home])
+	_eq(m0.home_x, _main.db.wall_x + 16.0 + m0.hold_offset + m0.lane_offset, "ranged minion home line near the gate")
+	_ok(absf(m0.position.x - m0.max_x) < 0.01, "ranged minion advances to its own max advance line (%.1f vs %.1f)" % [m0.position.x, m0.max_x])
+	_ok(m0.max_x <= m0.home_x + 130.0 + 0.01, "ranged minion never exceeds its max_advance")
 	_ok(is_instance_valid(mark) and mark.alive, "target enemy still alive after ranged volley")
 
 
@@ -753,6 +755,129 @@ func _test_castle_buffs_and_aura() -> void:
 	_ok(absf(_main._archer_damage_value() - base_dmg) < 0.001, "archer damage reverts when xun_yu leaves the wall")
 	_ok(absf(_main._archer_crit_value() - base_crit) < 0.001, "archer crit reverts when xun_yu leaves the wall")
 	_ok(cm.aura_stats(_main.state).is_empty(), "no aura stats without garrisoned aura heroes")
+
+
+func _test_deployed_hero() -> void:
+	_main.start_new_game()
+	var db: ContentDB = _main.db
+	_eq(_main.hero_x, db.hero_x, "deployed hero starts at the home post")
+	_eq(_main.hero_max_x(), db.hero_x + float(db.main_hero.get("max_advance", 190.0)), "max advance line = home + max_advance")
+	_eq(_main.hero_acquire_x(), db.hero_x + float(db.main_hero.get("engage_range", 280.0)), "acquire line = home + engage_range")
+	_ok(_main.hero_max_x() < db.archer_range_x, "max advance line stays inside the archer range line")
+	# An enemy far to the right (outside the acquire line) does not pull the hero out.
+	var foe: Enemy = _place_enemy(1000.0, 0.0)
+	for i in 20:
+		_main._update_hero(0.05)
+	_eq(_main.hero_x, db.hero_x, "hero ignores enemies beyond the acquire line")
+	_ok(not _main.hero_moving, "hero stays idle at home without a target in range")
+	# Enemy inside the acquire line: hero marches out and stops block_offset left of it.
+	foe.position.x = 600.0
+	foe.hp = 5000.0
+	var t: float = 0.0
+	while t < 4.0:
+		_main._update_hero(0.05)
+		t += 0.05
+	var stop_gap: float = float(db.main_hero.get("block_offset", 46.0))
+	_ok(absf(_main.hero_x - (600.0 - stop_gap)) < 1.5, "hero advances to strike distance from the target (%.1f)" % _main.hero_x)
+	_ok(_main.hero_x <= _main.hero_max_x() + 0.01, "hero never passes the max advance line")
+	_eq(_main.hero_unit.position.x, _main.hero_x, "hero visual follows the runtime x")
+	_ok(not _main.hero_moving, "hero stops moving once in strike distance")
+	# A distant enemy inside the acquire line can only pull the hero up to the max advance line.
+	foe.position.x = _main.hero_acquire_x() - 1.0
+	foe.hp = 5000.0
+	t = 0.0
+	while t < 6.0:
+		_main._update_hero(0.05)
+		t += 0.05
+	_ok(absf(_main.hero_x - _main.hero_max_x()) < 0.5, "hero stops at the max advance line against a distant enemy (%.1f)" % _main.hero_x)
+	_ok(_main.hero_x < db.archer_range_x, "hero never runs to the far right edge")
+	# Hero still attacks from the advanced position.
+	_main.hero_attack_timer = 0.0
+	_main._update_hero(0.05)
+	_ok(foe.hp < 5000.0, "hero attacks an enemy from the advanced position")
+	# No target left: hero walks back to the home post.
+	_main.enemies.clear()
+	t = 0.0
+	while t < 6.0:
+		_main._update_hero(0.05)
+		t += 0.05
+	_ok(absf(_main.hero_x - db.hero_x) < 0.5, "hero returns home when no target remains (%.1f)" % _main.hero_x)
+	# Enemies stop in front of the hero wherever he currently stands.
+	_main.hero_x = 500.0
+	_main.hero_unit.position = Vector2(500.0, db.ground_y)
+	var foe2: Enemy = _place_enemy(700.0, 0.0)
+	for i in 160:
+		_main._update_enemies(0.05)
+	var expected_stop: float = 500.0 + stop_gap + foe2.stop_x
+	_ok(absf(foe2.position.x - expected_stop) < 1.0, "enemy stops at hero_x + block_offset (%.1f vs %.1f)" % [foe2.position.x, expected_stop])
+	# Going down and reviving brings the hero back to the home post.
+	_main.hero_x = 560.0
+	_main.hero_unit.position = Vector2(560.0, db.ground_y)
+	_main._damage_hero(99999.0)
+	_ok(not _main.hero_alive, "hero goes down when hp reaches zero")
+	_main.hero_down_timer = 0.01
+	_main._update_hero(0.05)
+	_ok(_main.hero_alive, "hero revives after the down timer")
+	_eq(_main.hero_x, db.hero_x, "hero returns to the home post on revive")
+	_eq(_main.hero_unit.position.x, db.hero_x, "hero visual snaps home on revive")
+
+
+func _test_minion_targeting() -> void:
+	# 左慈符兵: independent auto-targeting with home line, acquire line and max advance.
+	_fresh_castle(["zuo_ci"])
+	var db: ContentDB = _main.db
+	var far_foe: Enemy = _place_enemy(1000.0, 0.0)
+	_ok(_main._trigger_hero_ability("zuo_ci", 1), "zuo_ci summon fires")
+	_eq(_main.minions.size(), 2, "two talisman soldiers spawned")
+	var m: Minion = _main.minions[0]
+	m.life = 99.0
+	var base_home: float = db.wall_x + 16.0 + m.hold_offset
+	_ok(absf(m.home_x - (base_home + m.lane_offset)) < 0.01, "minion home line derived from wall + hold_offset")
+	_eq(m.max_x, m.home_x + m.max_advance, "minion max advance line = home + max_advance")
+	_ok(absf(m.acquire_x() - (m.home_x + m.engage_range)) < 0.01, "minion acquire line = home + engage_range")
+	_ok(m.acquire_x() < 700.0, "minion does not acquire the far spawn point")
+	# Far enemy: minions stay at their home line (no rush to the right edge).
+	for i in 60:
+		_main._update_minions(0.05)
+	_ok(absf(m.position.x - m.home_x) < 2.0, "minions hold at home while enemies are outside their range (%.1f vs %.1f)" % [m.position.x, m.home_x])
+	_eq(far_foe.hp, 5000.0, "far enemy is untouched")
+	# Enemy walks into the acquire line: minions march out to melee range and strike.
+	far_foe.position.x = 620.0
+	for i in 80:
+		_main._update_minions(0.05)
+	_ok(m.position.x > m.home_x + 20.0, "minions advance toward an enemy inside their acquire line (%.1f)" % m.position.x)
+	_ok(m.position.x <= m.max_x + 0.01, "minion never passes its max advance line")
+	_ok(far_foe.hp < 5000.0, "melee minion damages the acquired enemy")
+	# A distant enemy at the acquire edge can only pull the minion to its max advance line.
+	far_foe.position.x = m.acquire_x() - 1.0
+	far_foe.hp = 5000.0
+	for i in 80:
+		_main._update_minions(0.05)
+	_ok(absf(m.position.x - m.max_x) < 2.0, "minion stops at its max advance line against a distant enemy (%.1f vs %.1f)" % [m.position.x, m.max_x])
+	# Enemy gone: minions walk back to their home line.
+	_main.enemies.clear()
+	for i in 120:
+		_main._update_minions(0.05)
+	_ok(absf(m.position.x - m.home_x) < 2.0, "minions return home when no target remains (%.1f vs %.1f)" % [m.position.x, m.home_x])
+
+	# 弓义从: ranged 出阵 units with their own acquire/range and advance cap.
+	_fresh_castle(["liu_bei"])
+	var distant: Enemy = _place_enemy(1000.0, 0.0)
+	_ok(_main._trigger_hero_ability("liu_bei", 1), "liu_bei summon fires")
+	var archer: Minion = _main.minions[0]
+	archer.life = 99.0
+	_eq(archer.acquire_x(), minf(archer.home_x + archer.engage_range, archer.range_x), "ranged minion acquire line capped by range_x")
+	_ok(archer.acquire_x() <= 660.0 + 0.01, "ranged minion only acquires enemies inside range_x")
+	for i in 40:
+		_main._update_minions(0.05)
+	_ok(absf(archer.position.x - archer.home_x) < 2.0, "ranged minion waits at home with no target in range")
+	distant.position.x = 640.0
+	var proj_before: int = _main.projectiles.size()
+	for i in 40:
+		_main._update_minions(0.05)
+	_ok(archer.position.x > archer.home_x + 10.0, "ranged minion advances toward a target in range")
+	_ok(archer.position.x <= archer.max_x + 0.01, "ranged minion respects its max advance line")
+	_ok(_main.projectiles.size() > proj_before, "ranged minion fires once the target is in range")
 
 
 func _test_example_mod() -> void:
