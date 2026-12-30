@@ -55,7 +55,7 @@ var mod_reports: Array[Dictionary] = []
 var view_w: float = 1280.0
 var view_h: float = 720.0
 var hud_top_h: float = 64.0
-var panel_top_y: float = 548.0
+var panel_top_y: float = 536.0
 var ground_y: float = 516.0
 var wall_x: float = 330.0
 var wall_top_y: float = 236.0
@@ -849,7 +849,7 @@ func _refresh_mirrors() -> void:
 	view_w = _cfg_float("layout.view_w", 1280.0)
 	view_h = _cfg_float("layout.view_h", 720.0)
 	hud_top_h = _cfg_float("layout.hud_top_h", 64.0)
-	panel_top_y = _cfg_float("layout.panel_top_y", 548.0)
+	panel_top_y = _cfg_float("layout.panel_top_y", 536.0)
 	ground_y = _cfg_float("layout.ground_y", 516.0)
 	wall_x = _cfg_float("layout.wall_x", 330.0)
 	wall_top_y = _cfg_float("layout.wall_top_y", 236.0)
