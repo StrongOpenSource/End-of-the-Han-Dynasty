@@ -107,7 +107,7 @@ python tools/build_kaykit.py   # 渲染角色、场景、头像，并重写 cont
 ]
 ```
 
-支持单图、网格序列帧，以及 TexturePacker JSON Hash / Aseprite 导出的图集。动画名称为 `idle / walk / attack / down`，缺失时会回退至前一个可用动画。贴图路径可使用 `res://` 或 `user://`；贴图缺失或配置错误时，角色会继续使用矢量造型。示例模组中的太史慈采用像素序列帧，启用后可在城墙上显示。
+支持单图、网格序列帧，以及 TexturePacker JSON Hash / Aseprite 导出的图集。动画名称为 `idle / walk / attack / down`，缺失时会回退至前一个可用动画。贴图路径可使用 `res://` 或 `user://`；贴图缺失或配置错误时，角色会改用内置通用造型。示例模组中的太史慈采用像素序列帧，启用后可在城墙上显示。
 
 ## 数值与平衡
 
