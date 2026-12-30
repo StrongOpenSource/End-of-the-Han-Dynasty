@@ -364,10 +364,10 @@ content/*.json  +  mods/<模组>/content/*.json
 ```
 
 - **动画名**：`idle`（待机）、`walk`（行走，敌人 / 出阵武将）、`attack`（攻击，敌人 / 出阵武将）、`down`（负伤，仅出阵武将）。缺失时自动回退：`attack → walk → idle`、`walk → idle`、`down → idle`。
-- **接入范围**：敌人（`enemy.gd`：按移动 / 攻击状态切 `walk` / `attack` / `idle`，叠加受击闪白与死亡补间）、守城武将（`castle_view.gd`：`idle` 帧动画，每个贴图武将使用独立子节点以支持 `nearest`）、出阵武将（`hero_unit.gd`：`idle` / `walk` / `attack` / `down`）。背景、特效、投射物仍为矢量绘制。
+- **接入范围**：敌人（`enemy.gd`：按移动 / 攻击状态切 `walk` / `attack` / `idle`，叠加受击闪白与死亡补间）、守城武将（`castle_view.gd`：`idle` 帧动画，每个贴图武将使用独立子节点以支持 `nearest`）、出阵武将（`hero_unit.gd`：`idle` / `walk` / `attack` / `down`）。首领、召唤小兵与弓弩手同样使用序列帧。
 - **回退**：`visuals.json` 没有对应记录、贴图文件不存在或记录校验失败（`ContentDB` 报错并丢弃该条）时，使用内置通用造型，不会崩溃。
 - **模组**：模组可自带 `sprites/` 目录并在自己的 `content/visuals.json` 中新增或覆盖任意 `visual`（同 `id` 深合并，`{"id": "...", "remove": true}` 可移除）。内置模组路径写 `res://mods/<id>/sprites/…`，用户模组写 `user://mods/<id>/sprites/…`。
-- **像素画**：把 `filter` 设为 `nearest`（只作用于该贴图节点，不影响矢量绘制与字体）；`scale` 用整数倍（如 `2.0`）保持像素清晰。
+- **像素画**：把 `filter` 设为 `nearest`（只作用于该贴图节点，不影响其他角色与字体）；`scale` 用整数倍（如 `2.0`）保持像素清晰。
 - **导出提示**：Aseprite 可用 `aseprite -b hero.aseprite --sheet hero.png --data hero.json` 导出图集 + 帧表，把 JSON 的 `frames` 与帧名填进 `atlas` 记录即可；TexturePacker 的 JSON Hash `frames` 可直接粘贴。示例素材由 `python tools/gen_demo_sprites.py` 生成（纯标准库写 PNG，2×2 帧：上排 idle、下排 attack）。
 
 ---

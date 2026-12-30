@@ -93,7 +93,7 @@ python tools/build_kaykit.py   # 渲染角色、场景、头像，并重写 cont
 
 ### 贴图视觉层
 
-默认情况下，角色由矢量绘制。如需替换为位图，可在 `visuals.json` 中按角色的 `visual` id 注册贴图：
+默认情况下，角色使用内置的 KayKit 序列帧。如需替换为自己的贴图，可在 `visuals.json` 中按角色的 `visual` id 注册贴图：
 
 ```json
 [
