@@ -216,10 +216,10 @@ func _draw_boulders() -> void:
 		draw_circle(Vector2.ZERO, radius * (0.5 + 0.6 * t), Color(0, 0, 0, 0.32 * t))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if t < 1.0:
-			draw_circle(pos, radius, Color("#6f6659"))
-			draw_circle(pos + Vector2(-radius * 0.25, -radius * 0.25), radius * 0.62, Color("#8a7f6d"))
-			draw_arc(pos, radius, 0.0, TAU, 16, Color("#3d372f"), 2.5)
-			draw_line(pos + Vector2(radius * 0.2, -radius * 0.4), pos + Vector2(radius * 0.55, radius * 0.25), Color("#3d372f"), 2.0)
+			var tex: Texture2D = SpriteArt.scene("boulder")
+			draw_set_transform(pos, t * 5.0, Vector2.ONE)
+			draw_texture_rect(tex, Rect2(Vector2(-radius, -radius) * 1.35, Vector2(radius, radius) * 2.7), false)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_texts() -> void:

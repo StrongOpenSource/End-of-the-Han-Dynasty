@@ -40,6 +40,7 @@ func _initialize() -> void:
 	_test_title_state()
 	_test_manual_battle()
 	_test_enemy_sprite_animations()
+	_test_relics_and_auto_skills()
 	_test_hud_and_controls()
 	_test_pause_speed_mute()
 	_test_early_call_and_skills()
@@ -201,10 +202,73 @@ func _test_enemy_sprite_animations() -> void:
 	e._set_death_time(0.4)
 	_eq(e.death_time, 0.4, "death timer driven by tween")
 	_main.enemies.clear()
-	# Vector enemies (boss) keep the old tween death path.
+	# Bosses are sprite actors too.
 	_main._spawn_enemy("zhang_jiao")
 	var boss: Enemy = _main.enemies.back()
-	_ok(not boss._uses_sprite(), "boss stays vector")
+	_ok(boss._uses_sprite(), "boss uses its sprite sheet")
+	# Enemies with an unknown visual borrow a stock figure instead of vanishing.
+	var stray := Enemy.new()
+	var stats: Dictionary = _main.stages.enemy_scaled_stats(_main.state.stage_id, "huangjin", 1)
+	stats["visual"] = "no_such_visual"
+	stray.setup(stats, 0.0, _main.visuals)
+	_eq(stray.visual, SpriteArt.FALLBACK_ENEMY, "unknown visual falls back")
+	_ok(stray._uses_sprite(), "fallback enemy draws a sprite")
+	stray.free()
+	_main.enemies.clear()
+
+
+func _test_relics_and_auto_skills() -> void:
+	_main.start_new_game()
+	var st: RunState = _main.state
+	_eq(_main.db.relic_order.size(), 12, "12 base relics load")
+	# Clearing a boss wave offers three distinct relics and freezes the battle until one is taken.
+	st.wave = 10
+	_main._start_wave(10)
+	_main._on_wave_cleared()
+	_eq(st.relic_offer.size(), 3, "boss wave offers three relics")
+	_ok(st.relic_offer[0] != st.relic_offer[1] and st.relic_offer[1] != st.relic_offer[2] and st.relic_offer[0] != st.relic_offer[2], "offer has no duplicates")
+	_ok(_main.hud._relic_overlay.visible, "relic overlay shown")
+	var frozen: float = st.run_time
+	_main._process(0.2)
+	_eq(st.run_time, frozen, "battle waits for the choice")
+	var saved: RunState = RunState.from_dict(st.to_dict(), _main.db)
+	_eq(saved.relic_offer, st.relic_offer, "pending offer survives a save")
+	_ok(not _main.choose_relic("no_such_relic"), "cannot take a relic that was not offered")
+	var picked: String = st.relic_offer[1]
+	_ok(_main.choose_relic(picked), "take an offered relic")
+	_eq(int(st.relics.get(picked, 0)), 1, "relic owned once")
+	_ok(st.relic_offer.is_empty() and not _main.hud._relic_overlay.visible, "offer closed")
+	_eq(int(RunState.from_dict(st.to_dict(), _main.db).relics.get(picked, 0)), 1, "relics survive a save")
+	_ok(not _main.relic_mod.make_offer(st, 10, _main._rng), "one offer per boss wave")
+	# Effects stack on top of upgrades; wall relics repair the added HP.
+	st.relics = {}
+	var base_dmg: float = st.archer_damage()
+	var base_wall: float = st.wall_max_hp()
+	st.castle_hp = 100.0
+	st.relic_offer.assign(["hangtu"])
+	_main.choose_relic("hangtu")
+	_eq(st.wall_max_hp(), base_wall * 1.25, "wall relic raises max hp")
+	_eq(st.castle_hp, 100.0 + base_wall * 0.25, "added wall hp is repaired")
+	st.relics = {"yangyou": 2}
+	_ok(is_equal_approx(st.archer_damage(), base_dmg * 1.44), "relic stacks multiply")
+	# 玉玺 and 屯田 raise the wave income.
+	st.relics = {"yuxi": 1}
+	st.upgrades["farm"] = 2
+	st.wave = 3
+	var before: int = st.gold
+	_main._on_wave_cleared()
+	var expected: int = int(round((_main.stages.wave_clear_bonus(st.stage_id, 3) + 28.0) * 1.2))
+	_eq(st.gold - before, expected, "farm + seal raise the wave bonus")
+	# Auto stratagems fire once a crowd is on the field.
+	_main.start_new_game()
+	_ok(not _main.auto_skills, "auto skills default off")
+	_main.toggle_auto_skills()
+	for i in 6:
+		_main._spawn_enemy("huangjin")
+	_main._step(0.05)
+	_ok(float(_main.skill_cooldowns.get("fire", 0.0)) > 0.0, "auto casts a ready stratagem")
+	_eq(float(_main.skill_cooldowns.get("drum", 0.0)), 0.0, "locked stratagems are not cast")
+	_main.toggle_auto_skills()
 	_main.enemies.clear()
 
 
@@ -892,7 +956,7 @@ func _test_example_mod() -> void:
 	_ok(_main.heroes.has("taishi_ci"), "taishi_ci added by mod")
 	_ok(_main.visuals.has_sprite("taishi_ci"), "example mod provides the taishi_ci sprite visual")
 	_ok(_main.visuals.has_sprite("huangjin"), "built-in enemies use sprite sheets")
-	_ok(not _main.visuals.has_sprite("zhang_jiao"), "bosses without a visual record keep vector art")
+	_ok(_main.visuals.has_sprite("zhang_jiao"), "bosses use sprite sheets")
 	_eq(_main.heroes.order().size(), 16, "16 heroes with mod")
 	_eq(_main.skills.order().size(), 4, "4 skills still")
 	_eq(_main.events.order().size() if false else _main.db.event_order.size(), 10, "10 events with mod")

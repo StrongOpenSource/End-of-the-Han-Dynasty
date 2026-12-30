@@ -14,6 +14,9 @@ var heroes: Dictionary = {}
 ## 主城将位：下标 = 将位编号，值 = 武将 id（空字符串表示空缺）。由 CastleModule 维护。
 var garrison: Array = []
 var kills: int = 0
+## 宝物: id -> copies owned, plus the three-way choice still waiting for the player.
+var relics: Dictionary = {}
+var relic_offer: Array[String] = []
 var flags: Dictionary = {}
 var fired_events: Dictionary = {}
 var seen_notices: Dictionary = {}
@@ -56,7 +59,7 @@ func balance(id: String) -> int:
 func stat(stat_name: String) -> float:
 	if db == null:
 		return 0.0
-	return float(db.compute_stats(upgrades).get(stat_name, 0.0))
+	return float(db.compute_stats(upgrades, relics).get(stat_name, 0.0))
 
 
 func wall_max_hp() -> float:
@@ -212,6 +215,8 @@ func to_dict() -> Dictionary:
 		"heroes": heroes.duplicate(true),
 		"garrison": garrison.duplicate(),
 		"kills": kills,
+		"relics": relics.duplicate(),
+		"relic_offer": relic_offer.duplicate(),
 		"flags": flags.duplicate(true),
 		"fired_events": fired_events.duplicate(true),
 		"seen_notices": seen_notices.duplicate(true),
@@ -254,6 +259,18 @@ static func from_dict(data: Dictionary, content_db: ContentDB = null) -> RunStat
 	if hs is Dictionary:
 		for id in rs.db.hero_order:
 			rs.heroes[id] = maxi(0, int((hs as Dictionary).get(id, 0)))
+
+	var rel: Variant = data.get("relics", {})
+	if rel is Dictionary:
+		for id in rs.db.relic_order:
+			var n: int = maxi(0, int((rel as Dictionary).get(id, 0)))
+			if n > 0:
+				rs.relics[id] = n
+	var offer: Variant = data.get("relic_offer", [])
+	if offer is Array:
+		for id in (offer as Array):
+			if id is String and rs.db.relics.has(id):
+				rs.relic_offer.append(id)
 
 	# Garrison slots: explicit array in current saves; legacy saves place every recruited
 	# hero on the first free slots so old runs keep their defenders on the wall.

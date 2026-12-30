@@ -14,6 +14,8 @@ signal return_to_title_requested
 signal pause_requested
 signal speed_cycle_requested
 signal mute_toggle_requested
+signal auto_toggle_requested
+signal relic_chosen(id: String)
 signal next_wave_requested
 signal upgrade_pressed(id: String)
 signal hero_pressed(id: String)
@@ -55,6 +57,11 @@ var _next_wave_button: Button
 var _speed_button: Button
 var _pause_button: Button
 var _mute_button: Button
+var _auto_button: Button
+var _relic_overlay: Control
+var _relic_row: HBoxContainer
+var _relic_buttons: Array[Button] = []
+var _relic_label: Label
 var _preview_panel: PanelContainer
 var _preview_label: Label
 var _boss_box: VBoxContainer
@@ -124,6 +131,7 @@ func _ready() -> void:
 	_build_toast()
 	_build_title_overlay()
 	_build_mods_overlay()
+	_build_relic_overlay()
 	_build_pause_overlay()
 	_build_gameover_overlay()
 	show_title(false, 0)
@@ -160,12 +168,14 @@ func on_content_reloaded() -> void:
 
 func _sb(bg: Color, border: Color, border_w: int = 1, radius: int = 6, margin_h: int = 10, margin_v: int = 6) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
+	radius = radius + 4 if radius < 30 else radius
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.border_width_left = border_w
 	sb.border_width_top = border_w
 	sb.border_width_right = border_w
-	sb.border_width_bottom = border_w
+	# A thicker bottom edge gives buttons and panels the chunky toy-block look.
+	sb.border_width_bottom = border_w + 2 if border_w > 0 and margin_h > 0 else border_w
 	sb.corner_radius_top_left = radius
 	sb.corner_radius_top_right = radius
 	sb.corner_radius_bottom_left = radius
@@ -244,7 +254,7 @@ func _build_theme() -> Theme:
 
 	_variation("Label", "CardDesc")
 	t.set_font_size("font_size", "CardDesc", 12)
-	t.set_color("font_color", "CardDesc", Color("#c4b598"))
+	t.set_color("font_color", "CardDesc", Color("#cfd6ee"))
 
 	_variation("Label", "CardLv")
 	t.set_font_size("font_size", "CardLv", 12)
@@ -272,10 +282,10 @@ func _build_theme() -> Theme:
 
 	_button_styles(
 		"PrimaryButton",
-		_sb(Color("#6b3a24"), Color("#e0b04a"), 2, 7, 14, 7),
-		_sb(Color("#83472a"), Palette.GOLD_BRIGHT, 2, 7, 14, 7),
-		_sb(Color("#4f2a1a"), Palette.GOLD_BRIGHT, 2, 7, 14, 7),
-		_sb(Color("#221b1e"), Palette.BORDER_FAINT, 1, 7, 14, 7),
+		_sb(Color("#e8843a"), Color("#8a3f16"), 2, 7, 14, 7),
+		_sb(Color("#f59a4c"), Palette.GOLD_BRIGHT, 2, 7, 14, 7),
+		_sb(Color("#c96a28"), Palette.GOLD_BRIGHT, 2, 7, 14, 7),
+		_sb(Color("#343a55"), Palette.BORDER_FAINT, 1, 7, 14, 7),
 		_sb(Color(0, 0, 0, 0), Palette.GOLD_BRIGHT, 3, 7, 14, 7)
 	)
 	t.set_font("font", "PrimaryButton", FONT_SERIF)
@@ -288,10 +298,10 @@ func _build_theme() -> Theme:
 
 	_button_styles(
 		"TitleButton",
-		_sb(Color("#3a1f1c"), Color("#9e2f2a"), 2, 8, 18, 10),
-		_sb(Color("#5a2622"), Palette.GOLD, 2, 8, 18, 10),
-		_sb(Color("#2a1512"), Palette.GOLD, 2, 8, 18, 10),
-		_sb(Color("#221a1c"), Palette.BORDER_DIM, 2, 8, 18, 10),
+		_sb(Color("#d9503f"), Color("#7c241e"), 2, 8, 18, 10),
+		_sb(Color("#ee6450"), Palette.GOLD, 2, 8, 18, 10),
+		_sb(Color("#b23b2e"), Palette.GOLD, 2, 8, 18, 10),
+		_sb(Color("#343a55"), Palette.BORDER_DIM, 2, 8, 18, 10),
 		_sb(Color(0, 0, 0, 0), Palette.GOLD_BRIGHT, 3, 8, 18, 10)
 	)
 	t.set_font("font", "TitleButton", FONT_SERIF)
@@ -302,10 +312,10 @@ func _build_theme() -> Theme:
 
 	_button_styles(
 		"GhostButton",
-		_sb(Color(0.12, 0.095, 0.15, 0.92), Palette.BORDER_DIM, 1, 8, 16, 8),
-		_sb(Color(0.18, 0.14, 0.21, 0.96), Palette.BORDER_BRIGHT, 1, 8, 16, 8),
-		_sb(Color(0.09, 0.07, 0.11, 0.96), Palette.BORDER_BRIGHT, 1, 8, 16, 8),
-		_sb(Color(0.10, 0.085, 0.12, 0.8), Palette.BORDER_FAINT, 1, 8, 16, 8),
+		_sb(Color(0.27, 0.31, 0.49, 0.96), Palette.BORDER_DIM, 1, 8, 16, 8),
+		_sb(Color(0.34, 0.39, 0.61, 1.0), Palette.BORDER_BRIGHT, 1, 8, 16, 8),
+		_sb(Color(0.21, 0.24, 0.39, 1.0), Palette.BORDER_BRIGHT, 1, 8, 16, 8),
+		_sb(Color(0.2, 0.22, 0.33, 0.85), Palette.BORDER_FAINT, 1, 8, 16, 8),
 		_sb(Color(0, 0, 0, 0), Palette.GOLD_BRIGHT, 3, 8, 16, 8)
 	)
 	t.set_font("font", "GhostButton", FONT_SERIF)
@@ -335,7 +345,7 @@ func _build_theme() -> Theme:
 		"TabButton",
 		_sb(Palette.CARD, Palette.BORDER_DIM, 1, 6, 14, 6),
 		_sb(Palette.CARD_HOVER, Palette.GOLD_DEEP, 1, 6, 14, 6),
-		_sb(Color("#4a3524"), Palette.GOLD, 2, 6, 14, 6),
+		_sb(Color("#5a679c"), Palette.GOLD, 2, 6, 14, 6),
 		_sb(Palette.PANEL, Palette.BORDER_FAINT, 1, 6, 14, 6),
 		_sb(Color(0, 0, 0, 0), Palette.GOLD_BRIGHT, 2, 6, 14, 6)
 	)
@@ -351,17 +361,17 @@ func _build_theme() -> Theme:
 		_sb(Palette.CARD, Palette.BORDER_DIM, 1, 8, 4, 4),
 		_sb(Palette.CARD_HOVER, Palette.BORDER_BRIGHT, 1, 8, 4, 4),
 		_sb(Palette.CARD_PRESSED, Palette.GOLD, 1, 8, 4, 4),
-		_sb(Color("#1a161d"), Palette.BORDER_FAINT, 1, 8, 4, 4),
+		_sb(Color("#2b2f47"), Palette.BORDER_FAINT, 1, 8, 4, 4),
 		_sb(Color(0, 0, 0, 0), Palette.GOLD_BRIGHT, 2, 8, 4, 4)
 	)
 	t.set_color("font_focus_color", "CardButton", Palette.TEXT_STRONG)
 
 	_button_styles(
 		"SkillButton",
-		_sb(Color("#2c2029"), Color("#7a4a3a"), 1, 8, 4, 4),
-		_sb(Color("#3d2a2c"), Palette.GOLD_BRIGHT, 2, 8, 4, 4),
-		_sb(Color("#22161c"), Palette.GOLD, 2, 8, 4, 4),
-		_sb(Color("#1a161d"), Palette.BORDER_FAINT, 1, 8, 4, 4),
+		_sb(Color("#4b5684"), Color("#1b1e33"), 1, 8, 4, 4),
+		_sb(Color("#5c69a0"), Palette.GOLD_BRIGHT, 2, 8, 4, 4),
+		_sb(Color("#38416a"), Palette.GOLD, 2, 8, 4, 4),
+		_sb(Color("#2b2f47"), Palette.BORDER_FAINT, 1, 8, 4, 4),
 		_sb(Color(0, 0, 0, 0), Palette.GOLD_BRIGHT, 2, 8, 4, 4)
 	)
 	t.set_font_size("font_size", "SkillButton", 15)
@@ -372,10 +382,10 @@ func _build_theme() -> Theme:
 
 	_button_styles(
 		"MiniButton",
-		_sb(Color("#33291f"), Color("#8a6a3e"), 1, 5, 6, 2),
-		_sb(Color("#4a3a25"), Palette.GOLD_BRIGHT, 1, 5, 6, 2),
-		_sb(Color("#1f1a16"), Palette.GOLD, 1, 5, 6, 2),
-		_sb(Color("#1a161d"), Palette.BORDER_FAINT, 1, 5, 6, 2),
+		_sb(Color("#c9762f"), Color("#6e3a12"), 1, 5, 6, 2),
+		_sb(Color("#e48d3f"), Palette.GOLD_BRIGHT, 1, 5, 6, 2),
+		_sb(Color("#a95f22"), Palette.GOLD, 1, 5, 6, 2),
+		_sb(Color("#2b2f47"), Palette.BORDER_FAINT, 1, 5, 6, 2),
 		_sb(Color(0, 0, 0, 0), Palette.GOLD_BRIGHT, 2, 5, 6, 2)
 	)
 	t.set_font_size("font_size", "MiniButton", 12)
@@ -386,7 +396,7 @@ func _build_theme() -> Theme:
 
 	# ---- Panels ----
 	var top_sb := StyleBoxFlat.new()
-	top_sb.bg_color = Color(0.06, 0.05, 0.08, 0.94)
+	top_sb.bg_color = Color(0.17, 0.19, 0.31, 0.95)
 	top_sb.border_color = Palette.BORDER
 	top_sb.border_width_bottom = 2
 	top_sb.content_margin_left = 14
@@ -407,34 +417,34 @@ func _build_theme() -> Theme:
 	t.set_stylebox("panel", "BottomPanel", bottom_sb)
 	_variation("PanelContainer", "BottomPanel")
 
-	var pill_sb := _sb(Color(0.07, 0.06, 0.09, 0.86), Color(0.48, 0.36, 0.22, 0.85), 1, 12, 12, 4)
+	var pill_sb := _sb(Color(0.17, 0.19, 0.31, 0.88), Color(0.48, 0.36, 0.22, 0.85), 1, 12, 12, 4)
 	t.set_stylebox("panel", "PillPanel", pill_sb)
 	_variation("PanelContainer", "PillPanel")
 
-	var row_sb := _sb(Color(0.09, 0.08, 0.11, 0.9), Color(0.48, 0.36, 0.22, 0.8), 1, 8, 12, 10)
+	var row_sb := _sb(Color(0.2, 0.23, 0.36, 0.95), Color(0.48, 0.36, 0.22, 0.8), 1, 8, 12, 10)
 	t.set_stylebox("panel", "RowPanel", row_sb)
 	_variation("PanelContainer", "RowPanel")
 
-	var notice_sb := _sb(Color(0.07, 0.06, 0.09, 0.9), Palette.BORDER, 1, 10, 16, 14)
+	var notice_sb := _sb(Color(0.17, 0.19, 0.31, 0.93), Palette.BORDER, 1, 10, 16, 14)
 	notice_sb.shadow_color = Color(0, 0, 0, 0.35)
 	notice_sb.shadow_size = 10
 	t.set_stylebox("panel", "NoticePanel", notice_sb)
 	_variation("PanelContainer", "NoticePanel")
 
-	var overlay_sb := _sb(Color(0.085, 0.07, 0.105, 0.97), Color("#b08a4a"), 2, 12, 26, 20)
+	var overlay_sb := _sb(Color(0.18, 0.2, 0.33, 0.98), Color("#b08a4a"), 2, 12, 26, 20)
 	overlay_sb.shadow_color = Color(0, 0, 0, 0.5)
 	overlay_sb.shadow_size = 18
 	t.set_stylebox("panel", "OverlayPanel", overlay_sb)
 	_variation("PanelContainer", "OverlayPanel")
 
 	# ---- Progress bars ----
-	var hp_bg := _sb(Color("#1a1418"), Palette.BORDER_DIM, 1, 5, 0, 0)
+	var hp_bg := _sb(Color("#1d2036"), Palette.BORDER_DIM, 1, 5, 0, 0)
 	var hp_fill := _sb(Palette.DANGER, Color("#f0a07a"), 1, 5, 0, 0)
 	t.set_stylebox("background", "HPBar", hp_bg)
 	t.set_stylebox("fill", "HPBar", hp_fill)
 	_variation("ProgressBar", "HPBar")
 
-	var boss_bg := _sb(Color("#1a1418"), Palette.BORDER, 1, 4, 0, 0)
+	var boss_bg := _sb(Color("#1d2036"), Palette.BORDER, 1, 4, 0, 0)
 	var boss_fill := _sb(Color("#e0a23e"), Palette.GOLD_BRIGHT, 1, 4, 0, 0)
 	t.set_stylebox("background", "BossBar", boss_bg)
 	t.set_stylebox("fill", "BossBar", boss_fill)
@@ -443,11 +453,11 @@ func _build_theme() -> Theme:
 
 
 func _cost_pill_style() -> StyleBoxFlat:
-	return _sb(Color(0.10, 0.08, 0.12, 0.85), Color(0.42, 0.33, 0.22, 0.9), 1, 4, 6, 2)
+	return _sb(Color(0.11, 0.12, 0.22, 0.85), Color(0.42, 0.33, 0.22, 0.9), 1, 4, 6, 2)
 
 
 func _chip_style(accent: Color) -> StyleBoxFlat:
-	return _sb(Color(accent.r, accent.g, accent.b, 0.16), Color(accent.r, accent.g, accent.b, 0.6), 1, 6, 4, 2)
+	return _sb(Color(accent.r, accent.g, accent.b, 0.28), Color(accent.r, accent.g, accent.b, 0.85), 1, 8, 2, 1)
 
 
 func _divider(color: Color = Palette.DIVIDER) -> ColorRect:
@@ -558,6 +568,13 @@ func _build_top_bar() -> void:
 	_next_wave_button.tooltip_text = "提前迎战下一波，按剩余备战时间获得额外铜钱"
 	_next_wave_button.pressed.connect(func() -> void: next_wave_requested.emit())
 	row.add_child(_next_wave_button)
+
+	_auto_button = _button("自动计策 关", "Button")
+	_auto_button.custom_minimum_size = Vector2(112, 38)
+	_auto_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_auto_button.tooltip_text = "敌军成群时自动施放计策（A）"
+	_auto_button.pressed.connect(func() -> void: auto_toggle_requested.emit())
+	row.add_child(_auto_button)
 
 	_speed_button = _button("速度 1x", "Button")
 	_speed_button.custom_minimum_size = Vector2(86, 38)
@@ -794,7 +811,7 @@ func _on_skill_button(id: String) -> void:
 func _make_card(id: String, is_hero: bool) -> Dictionary:
 	var btn := _button("", "CardButton")
 	# Hero cards keep a fixed width so a full roster scrolls horizontally instead of shrinking.
-	btn.custom_minimum_size = Vector2(156 if is_hero else 160, 118)
+	btn.custom_minimum_size = Vector2(156 if is_hero else 136, 118)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	btn.clip_contents = true
@@ -834,6 +851,17 @@ func _make_card(id: String, is_hero: bool) -> Dictionary:
 	glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(glyph)
+	if is_hero:
+		var art: Texture2D = SpriteArt.portrait(String(heroes.def(id).get("visual", id)))
+		if art != null:
+			chip.custom_minimum_size = Vector2(36, 36)
+			glyph.visible = false
+			var face := TextureRect.new()
+			face.texture = art
+			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			chip.add_child(face)
 	var name_label := _label("", "CardName")
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -900,7 +928,7 @@ func _build_title_overlay() -> void:
 	_title_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.025, 0.05, 0.58)
+	dim.color = Color(0.06, 0.07, 0.16, 0.34)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_overlay.add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -923,11 +951,6 @@ func _build_title_overlay() -> void:
 	vbox.custom_minimum_size = Vector2(540, 0)
 	center.add_child(vbox)
 
-	var kicker := _label("汉 末 · 守 城", "SmallLabel")
-	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	kicker.add_theme_font_size_override("font_size", 18)
-	kicker.add_theme_color_override("font_color", Color("#d9b061"))
-	vbox.add_child(kicker)
 	var title := _label("汉末.起源", "TitleLabel")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
@@ -964,12 +987,16 @@ func _build_title_overlay() -> void:
 	vbox.add_child(_title_quit)
 
 	_title_best = _label("最高守至 第 0 波", "SmallLabel")
+	_title_best.add_theme_color_override("font_outline_color", Color(0.08, 0.09, 0.18, 0.9))
+	_title_best.add_theme_constant_override("outline_size", 5)
 	_title_best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_title_best)
 	_title_hint = _label("强化城防 · 招贤纳士 · 施放计策，守住每一波来敌", "SmallLabel")
 	_title_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_hint.custom_minimum_size = Vector2(520, 0)
+	_title_hint.add_theme_color_override("font_color", Color("#fff6e2"))
+	_title_hint.add_theme_stylebox_override("normal", _sb(Color(0.13, 0.15, 0.27, 0.82), Color(0, 0, 0, 0), 0, 8, 10, 5))
 	vbox.add_child(_title_hint)
 
 	# Right-hand notice board (content/notices.json placement "title").
@@ -1042,7 +1069,7 @@ func _refresh_title_hint() -> void:
 			parts.append(String(d.get("name", id)))
 		else:
 			parts.append("%s %s" % [String(d.get("name", id)), "/".join(ks)])
-	_title_hint.text = "强化城防 · 招贤布阵 · 施放计策，守住每一波来敌\n弓弩只及近处，出阵武将在阵前迎敌；城墙破损时优先修缮\n%s  ·  空格 暂停  ·  F 调速" % "  ".join(parts)
+	_title_hint.text = "强化城防 · 招贤布阵 · 施放计策，守住每一波来敌\n弓弩只及近处，出阵武将在阵前迎敌；城墙破损时优先修缮\n%s  ·  空格 暂停  ·  F 调速  ·  A 自动计策" % "  ".join(parts)
 
 
 # =====================================================================
@@ -1263,6 +1290,98 @@ func _build_pause_overlay() -> void:
 	vbox.add_child(_pause_mute)
 
 
+func _build_relic_overlay() -> void:
+	_relic_overlay = Control.new()
+	_relic_overlay.name = "RelicOverlay"
+	_relic_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_relic_overlay.visible = false
+	_root.add_child(_relic_overlay)
+	_relic_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dim := ColorRect.new()
+	dim.color = Color(0.07, 0.07, 0.14, 0.62)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_relic_overlay.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_relic_overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = "OverlayPanel"
+	center.add_child(panel)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 12)
+	panel.add_child(vbox)
+	var title := _label("缴 获 宝 物", "HeadingLabel")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(title)
+	_relic_label = _label("首领伏诛，三选其一，本局永久生效", "SmallLabel")
+	_relic_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(_relic_label)
+	_relic_row = HBoxContainer.new()
+	_relic_row.add_theme_constant_override("separation", 14)
+	vbox.add_child(_relic_row)
+
+
+## Shows the three-way relic choice stored in state.relic_offer.
+func show_relic_offer() -> void:
+	if state == null or state.relic_offer.is_empty():
+		return
+	clear_toast()
+	for child in _relic_row.get_children():
+		_relic_row.remove_child(child)
+		child.queue_free()
+	_relic_buttons.clear()
+	for id in state.relic_offer:
+		var d: Dictionary = db.relic_def(id)
+		var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
+		var btn := _button("", "CardButton")
+		btn.custom_minimum_size = Vector2(216, 236)
+		btn.pressed.connect(func() -> void: relic_chosen.emit(id))
+		var box := VBoxContainer.new()
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_theme_constant_override("separation", 10)
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		btn.add_child(box)
+		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+		var chip := PanelContainer.new()
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.custom_minimum_size = Vector2(76, 76)
+		chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		chip.add_theme_stylebox_override("panel", _sb(accent.darkened(0.35), accent, 3, 38, 4, 4))
+		var glyph := _label(String(d.get("glyph", "宝")), "HeadingLabel")
+		glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		glyph.add_theme_color_override("font_color", Color.WHITE)
+		chip.add_child(glyph)
+		box.add_child(chip)
+		var name_label := _label(String(d.get("name", id)), "SubtitleLabel")
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(name_label)
+		var desc := _label(String(d.get("desc", "")), "BodyLabel")
+		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.custom_minimum_size = Vector2(186, 40)
+		box.add_child(desc)
+		var owned: int = int(state.relics.get(id, 0))
+		var have := _label("已有 %d" % owned if owned > 0 else "新获", "CardLv")
+		have.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(have)
+		_relic_row.add_child(btn)
+		_relic_buttons.append(btn)
+	_relic_overlay.visible = true
+	call_deferred("_focus_control", _relic_buttons[0])
+
+
+func hide_relic_offer() -> void:
+	_relic_overlay.visible = false
+
+
+func set_auto_label(active: bool) -> void:
+	if _auto_button != null:
+		_auto_button.text = "自动计策 开" if active else "自动计策 关"
+
+
 func _build_gameover_overlay() -> void:
 	_gameover_overlay = Control.new()
 	_gameover_overlay.name = "GameOverOverlay"
@@ -1361,6 +1480,7 @@ func set_mute_label(muted: bool) -> void:
 
 
 func show_title(has_save: bool, best_wave: int) -> void:
+	_relic_overlay.visible = false
 	_screen = "title"
 	_title_overlay.visible = true
 	_pause_overlay.visible = false
@@ -1385,6 +1505,7 @@ func _focus_title(has_save: bool) -> void:
 
 
 func show_playing() -> void:
+	_relic_overlay.visible = false
 	_screen = "playing"
 	_title_overlay.visible = false
 	_pause_overlay.visible = false
@@ -1407,6 +1528,7 @@ func hide_pause() -> void:
 
 
 func show_game_over(wave_reached: int, kills: int, best_wave: int, info: Dictionary = {}) -> void:
+	_relic_overlay.visible = false
 	_screen = "game_over"
 	clear_toast()
 	_pause_overlay.visible = false

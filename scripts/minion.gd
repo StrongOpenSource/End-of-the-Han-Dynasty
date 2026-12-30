@@ -2,7 +2,7 @@ class_name Minion
 extends Node2D
 ## 出阵单位：由守城武将召唤的小兵，拥有独立的自动索敌与推进范围。
 ## 索敌与移动逻辑在 main.gd `_update_minions`（配合 DeployModule 计算）；
-## 本节点保存自身属性并绘制所属武将配色的小兵。
+## 本节点保存自身属性并播放所属武将的小兵序列帧。
 
 const FONT_BODY: Font = preload("res://assets/fonts/HanmoHand.ttf")
 
@@ -41,6 +41,7 @@ var walk_time: float = 0.0
 var moving: bool = false
 var alive: bool = true
 var expiring: bool = false
+var visuals: VisualLibrary = null
 
 
 func setup(spec: Dictionary, spawn_pos: Vector2) -> void:
@@ -106,53 +107,26 @@ func expire() -> void:
 	tw.tween_callback(queue_free)
 
 
+## Sheet for this summon: the owner's own soldiers, else the generic melee / ranged figure.
+func sheet_id() -> String:
+	var own: String = "minion_" + owner_id
+	return own if visuals != null and visuals.has_sprite(own) else "minion_" + ("ranged" if kind == "ranged" else "melee")
+
+
 func _draw() -> void:
 	var s: float = body_scale
-	var lunge: float = 0.0
-	if attack_anim > 0.0:
-		lunge = -6.0 * sin(attack_anim / 0.22 * PI) * s
-	var bob: float = sin(walk_time * 9.0) * 1.2 * s if moving else 0.0
-	draw_set_transform(Vector2(lunge, bob), 0.0, Vector2(s, s))
-	# shadow
-	_ellipse(Vector2(0, 1), 14.0, 4.0, Color(0, 0, 0, 0.28))
-	# legs
-	var step: float = sin(walk_time * 11.0) * 3.0 if moving else 0.0
-	draw_line(Vector2(-4, -16), Vector2(-5 + step, 0), Color("#262024"), 4.5)
-	draw_line(Vector2(4, -16), Vector2(5 - step, 0), Color("#262024"), 4.5)
-	# robe
-	var robe: Color = color.darkened(0.38)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-10, -40), Vector2(10, -40), Vector2(12, -14), Vector2(-12, -14),
-	]), robe)
-	draw_line(Vector2(-11, -25), Vector2(11, -25), color.lightened(0.12), 2.5)
-	# head + headband
-	draw_circle(Vector2(0, -47), 7.5, Color("#e3b98f"))
-	draw_rect(Rect2(-8, -54, 16, 4.5), color)
-	draw_line(Vector2(8, -52), Vector2(14, -45), color, 2.0)
-	if glyph != "":
-		draw_string(FONT_BODY, Vector2(-8, -19), glyph, HORIZONTAL_ALIGNMENT_CENTER, 16, 12, color.lightened(0.5))
-	if kind == "ranged":
-		# small bow
-		draw_arc(Vector2(16, -30), 13.0, -1.15, 1.15, 10, Color("#8a6a45"), 2.6)
-		draw_line(Vector2(16, -43), Vector2(12, -30), Color("#e6dfcf"), 1.3)
-		draw_line(Vector2(16, -17), Vector2(12, -30), Color("#e6dfcf"), 1.3)
-	else:
-		# short blade
-		draw_line(Vector2(10, -32), Vector2(24, -52), Color("#6e5137"), 2.4)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(24, -52), Vector2(31, -50), Vector2(26, -42),
-		]), Color("#eef3f7"))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	SpriteArt.ellipse(self, Vector2(0, 0), 17.0 * s, 4.5 * s, Color(0, 0, 0, 0.28))
+	if visuals != null:
+		var vid: String = sheet_id()
+		var anim: String = "walk" if moving else "idle"
+		var t: float = walk_time
+		var lunge: float = 0.0
+		if attack_anim > 0.0:
+			anim = "attack"
+			t = SpriteArt.stretched_time(visuals, vid, anim, 1.0 - attack_anim / 0.22)
+			lunge = 4.0 * sin(attack_anim / 0.22 * PI) * s
+		SpriteArt.draw_frame(self, visuals, vid, anim, t, Vector2(lunge, 0.0), s)
 	# remaining summon time bar under the feet
 	var ratio: float = clampf(life / maxf(duration, 0.01), 0.0, 1.0)
-	draw_rect(Rect2(-14, 4, 28, 2.5), Color(0.05, 0.04, 0.05, 0.55))
-	draw_rect(Rect2(-14, 4, 28 * ratio, 2.5), Color(color.r, color.g, color.b, 0.85))
-
-
-func _ellipse(center: Vector2, rx: float, ry: float, col: Color) -> void:
-	var pts := PackedVector2Array()
-	var segments: int = 16
-	for i in segments:
-		var a: float = float(i) / float(segments) * TAU
-		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
-	draw_colored_polygon(pts, col)
+	draw_rect(Rect2(-14, 4, 28, 3.0), Color(0.05, 0.04, 0.05, 0.55))
+	draw_rect(Rect2(-14, 4, 28 * ratio, 3.0), Color(color.r, color.g, color.b, 0.95))

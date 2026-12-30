@@ -146,7 +146,7 @@ func _test_content_load() -> void:
 	_eq(db.errors.size(), 0, "base content has no errors: %s" % str(db.errors))
 	_eq(db.currency_order.size(), 1, "base has 1 currency")
 	_eq(db.primary_currency_id, "gold", "primary currency is gold")
-	_eq(db.upgrade_order.size(), 5, "base has 5 upgrades")
+	_eq(db.upgrade_order.size(), 6, "base has 6 upgrades")
 	_eq(db.hero_order.size(), 15, "base has 15 heroes")
 	_eq(db.enemy_order.size(), 11, "base has 11 enemies")
 	_eq(db.boss_order.size(), 5, "base has 5 bosses")
@@ -232,7 +232,7 @@ func _test_modules() -> void:
 	_eq(rs.gold, 200, "grant_all balance")
 
 	# --- UpgradeModule ---
-	_eq(um.order().size(), 5, "upgrade order")
+	_eq(um.order().size(), 6, "upgrade order")
 	_ok(um.has("archer_dmg") and not um.has("nope"), "upgrade has")
 	var c0: Dictionary = um.cost(rs, "archer_dmg")
 	_eq(c0, {"gold": 45}, "archer_dmg base cost")
@@ -590,8 +590,8 @@ func _test_content_overlay() -> void:
 	_eq(cm.shortage_message({"gold": 520, "jade": 3}), "资源不足（需 520 铜钱 + 3 玉璧）", "multi-currency shortage")
 
 	# Upgrade deep-merge patch + new upgrade.
-	_eq(db.upgrade_order.size(), 6, "upgrade appended")
-	_eq(db.upgrade_order[5], "test_up", "test_up appended at end")
+	_eq(db.upgrade_order.size(), 7, "upgrade appended")
+	_eq(db.upgrade_order[6], "test_up", "test_up appended at end")
 	var um := UpgradeModule.new(db, cm)
 	_eq(um.cost(rs, "archer_dmg"), {"gold": 10}, "archer_dmg base_cost patched")
 	_eq(String(um.def("archer_dmg").get("name", "")), "强弓", "patched upgrade keeps name")
@@ -811,20 +811,24 @@ func _test_validation_drops() -> void:
 
 
 func _test_visuals() -> void:
-	# --- Base pack ships sprite sheets for the six regular enemies; bosses keep vector art ---
+	# --- Base pack ships sprite sheets for the whole cast (enemies, bosses, heroes, summons) ---
 	var base_db: ContentDB = ContentDB.shared()
-	_eq(base_db.visual_order.size(), 6, "base pack defines 6 enemy visuals")
+	for tid in base_db.enemy_order:
+		_ok(base_db.visual_order.has(tid), "%s has a base visual record" % tid)
+	for hid in base_db.hero_order + [String(base_db.main_hero.get("visual", "guan_yu")), "archer", "hero_default", "minion_melee", "minion_ranged"]:
+		_ok(base_db.visual_order.has(hid), "%s has a base visual record" % hid)
 	var base_vl := VisualLibrary.new(base_db)
 	_ok(base_vl.has_sprite("huangjin"), "base huangjin uses a sprite sheet")
-	_ok(not base_vl.has_sprite("zhang_jiao"), "boss without a visual record stays vector")
-	_ok(base_vl.frame_for("zhang_jiao", "walk", 0.0).is_empty(), "frame_for returns {} without a sprite record")
+	_ok(base_vl.has_sprite("zhang_jiao"), "bosses use sprite sheets too")
+	_ok(base_vl.frame_for("no_such_visual", "walk", 0.0).is_empty(), "frame_for returns {} without a sprite record")
 	for enemy_id in ["huangjin", "liukou", "lishi", "tieqi", "dunbing", "daoshi"]:
 		_ok(base_vl.has_sprite(enemy_id), "%s visual resolves" % enemy_id)
 		_eq(base_vl.anim_names(enemy_id).size(), 4, "%s has idle/walk/attack/down" % enemy_id)
 		_eq(base_vl.filter_of(enemy_id), CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "%s uses mipmap filter" % enemy_id)
 		var ff: Dictionary = base_vl.frame_for(enemy_id, "walk", 0.0)
 		_ok(not ff.is_empty(), "%s walk frame resolves" % enemy_id)
-		_eq(ff.get("frame_size", Vector2.ZERO), Vector2(260, 160), "%s frame size" % enemy_id)
+		var cell: Dictionary = base_db.visual_def(enemy_id).get("frame", {})
+		_eq(ff.get("frame_size", Vector2.ZERO), Vector2(float(cell["w"]), float(cell["h"])), "%s frame size" % enemy_id)
 		_ok(base_vl.anim_duration(enemy_id, "attack") > 0.3, "%s attack duration" % enemy_id)
 		_ok(base_vl.anim_duration(enemy_id, "down") > 0.5, "%s down duration" % enemy_id)
 		_eq(base_vl.anim_duration(enemy_id, "missing"), 0.0, "%s missing anim duration is 0" % enemy_id)
@@ -841,7 +845,7 @@ func _test_visuals() -> void:
 	_eq(String(ex_db.visual_def("taishi_ci").get("kind", "")), "sheet", "taishi_ci visual kind")
 	var vl := VisualLibrary.new(ex_db)
 	_ok(vl.has_sprite("taishi_ci"), "VisualLibrary resolves taishi_ci sprite")
-	_ok(not vl.has_sprite("zhang_jiao"), "enemies without a visual record stay vector")
+	_ok(not vl.has_sprite("no_such_visual"), "unknown visuals have no sprite")
 	_eq(vl.anim_names("taishi_ci").size(), 2, "taishi_ci has 2 anims")
 	var f0: Dictionary = vl.frame_for("taishi_ci", "idle", 0.0)
 	_ok(not f0.is_empty(), "taishi_ci idle frame resolves")
@@ -1389,20 +1393,17 @@ func _test_balance_shape() -> void:
 	# Archer spots fit on the wall; wall hero slots sit on the wall face in two ordered galleries.
 	for spot in db.archer_spots:
 		_ok(spot.x >= 0.0 and spot.x <= db.wall_x and spot.y < db.ground_y, "archer spot on wall")
-	var upper_slots: Array[Vector2] = []
-	var lower_slots: Array[Vector2] = []
+	var rows: Dictionary = {}
 	for spot in db.wall_hero_spots:
 		_ok(spot.x >= 0.0 and spot.x <= db.wall_x and spot.y > db.wall_top_y and spot.y < db.ground_y, "hero slot on wall face")
-		if spot.y < 400.0:
-			upper_slots.append(spot)
-		else:
-			lower_slots.append(spot)
-	_eq(upper_slots.size(), 8, "8 upper gallery hero slots")
-	_eq(lower_slots.size(), 7, "7 lower gallery hero slots")
-	for i in range(1, upper_slots.size()):
-		_ok(upper_slots[i].x > upper_slots[i - 1].x, "upper hero slots strictly increasing")
-	for i in range(1, lower_slots.size()):
-		_ok(lower_slots[i].x > lower_slots[i - 1].x, "lower hero slots strictly increasing")
+		if not rows.has(spot.y):
+			rows[spot.y] = []
+		(rows[spot.y] as Array).append(spot.x)
+	var counts: Array = rows.values().map(func(r: Array) -> int: return r.size())
+	_eq(counts, [6, 5, 4], "three galleries hold 6 / 5 / 4 heroes")
+	for row in rows.values():
+		for i in range(1, row.size()):
+			_ok(row[i] - row[i - 1] >= 40.0, "slots in a gallery do not overlap")
 	# Every hero role has at least one representative in the base roster.
 	var role_counts: Dictionary = {}
 	for hid in db.hero_order:

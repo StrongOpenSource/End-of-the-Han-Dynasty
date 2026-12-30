@@ -100,6 +100,14 @@ func _initialize() -> void:
 	_advance(14.0)
 	await _shot("04_boss_wave10")
 
+	# Relic choice offered after a boss wave.
+	_main.relic_mod.make_offer(_main.state, 10, _main._rng)
+	_main.hud.show_relic_offer()
+	await process_frame
+	await process_frame
+	await _shot("12_relic_offer")
+	_main.choose_relic(_main.state.relic_offer[0])
+
 	# Prep phase with the early-call button and the hero recruitment tab.
 	_main.start_new_game()
 	_main.state.gold = 2600

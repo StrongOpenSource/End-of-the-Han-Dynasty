@@ -16,7 +16,7 @@ const BASE_DIR := "res://content"
 const BUILTIN_MODS_DIR := "res://mods"
 const USER_MODS_DIR := "user://mods"
 const PACK_FILE := "pack.json"
-const TABLE_FILES: Array[String] = ["currencies", "upgrades", "heroes", "enemies", "skills", "notices", "events", "visuals"]
+const TABLE_FILES: Array[String] = ["currencies", "upgrades", "heroes", "enemies", "skills", "notices", "events", "visuals", "relics"]
 const VISUAL_KINDS: Array[String] = ["single", "sheet", "atlas"]
 
 static var _shared: ContentDB = null
@@ -44,6 +44,8 @@ var events: Dictionary = {}
 var event_order: Array[String] = []
 var visuals: Dictionary = {}
 var visual_order: Array[String] = []
+var relics: Dictionary = {}
+var relic_order: Array[String] = []
 
 # --- Load diagnostics ---
 var errors: Array[String] = []
@@ -160,6 +162,8 @@ func _reset() -> void:
 	event_order.clear()
 	visuals = {}
 	visual_order.clear()
+	relics = {}
+	relic_order.clear()
 	errors.clear()
 	warnings.clear()
 	loaded_packs.clear()
@@ -372,6 +376,7 @@ func _table_dict(table: String) -> Dictionary:
 		"notices": return notices
 		"events": return events
 		"visuals": return visuals
+		"relics": return relics
 	return {}
 
 
@@ -385,6 +390,7 @@ func _table_order(table: String) -> Array[String]:
 		"notices": return notice_order
 		"events": return event_order
 		"visuals": return visual_order
+		"relics": return relic_order
 	return []
 
 
@@ -465,6 +471,23 @@ func _validate() -> void:
 						break
 		if bad3 != "":
 			_drop("upgrades", id, bad3)
+
+	# --- Relics ---
+	for id in relic_order.duplicate():
+		var rd: Dictionary = relics.get(id, {})
+		var bad_relic: String = ""
+		var reffs: Variant = rd.get("effects", [])
+		if String(rd.get("name", "")) == "":
+			bad_relic = "缺少 name"
+		elif not (reffs is Array) or (reffs as Array).is_empty():
+			bad_relic = "effects 为空"
+		else:
+			for raw in (reffs as Array):
+				if not (raw is Dictionary) or not base_stats.has(String((raw as Dictionary).get("stat", ""))):
+					bad_relic = "effects 引用了未知属性"
+					break
+		if bad_relic != "":
+			_drop("relics", id, bad_relic)
 
 	# --- Notices ---
 	for id in notice_order.duplicate():
@@ -1014,36 +1037,43 @@ func primary_currency() -> String:
 
 ## Computes derived combat stats from base_stats + upgrade levels.
 ## Effects: add_per_level, mul_per_level (compounding), set, min, cap.
-func compute_stats(upgrade_state: Dictionary) -> Dictionary:
+## Base stats with every owned upgrade level, then every relic stack, applied on top.
+func compute_stats(upgrade_state: Dictionary, relic_state: Dictionary = {}) -> Dictionary:
 	var stats: Dictionary = base_stats.duplicate(true)
 	for id in upgrade_order:
-		var lvl: int = int(upgrade_state.get(id, 0))
-		if lvl <= 0:
-			continue
-		var def: Dictionary = upgrades.get(id, {})
-		var effects: Variant = def.get("effects", [])
-		if not (effects is Array):
-			continue
-		for raw in (effects as Array):
-			if not (raw is Dictionary):
-				continue
-			var eff: Dictionary = raw as Dictionary
-			var stat: String = String(eff.get("stat", ""))
-			if stat == "":
-				continue
-			var cur: float = float(stats.get(stat, 0.0))
-			if eff.has("set"):
-				cur = float(eff["set"])
-			if eff.has("add_per_level"):
-				cur += float(eff["add_per_level"]) * float(lvl)
-			if eff.has("mul_per_level"):
-				cur *= pow(float(eff["mul_per_level"]), float(lvl))
-			if eff.has("min"):
-				cur = maxf(cur, float(eff["min"]))
-			if eff.has("cap"):
-				cur = minf(cur, float(eff["cap"]))
-			stats[stat] = cur
+		_apply_effects(stats, upgrades.get(id, {}), int(upgrade_state.get(id, 0)))
+	for id in relic_order:
+		_apply_effects(stats, relics.get(id, {}), int(relic_state.get(id, 0)))
 	return stats
+
+
+static func _apply_effects(stats: Dictionary, def: Dictionary, lvl: int) -> void:
+	var effects: Variant = def.get("effects", [])
+	if lvl <= 0 or not (effects is Array):
+		return
+	for raw in (effects as Array):
+		if not (raw is Dictionary):
+			continue
+		var eff: Dictionary = raw as Dictionary
+		var stat: String = String(eff.get("stat", ""))
+		if stat == "":
+			continue
+		var cur: float = float(stats.get(stat, 0.0))
+		if eff.has("set"):
+			cur = float(eff["set"])
+		if eff.has("add_per_level"):
+			cur += float(eff["add_per_level"]) * float(lvl)
+		if eff.has("mul_per_level"):
+			cur *= pow(float(eff["mul_per_level"]), float(lvl))
+		if eff.has("min"):
+			cur = maxf(cur, float(eff["min"]))
+		if eff.has("cap"):
+			cur = minf(cur, float(eff["cap"]))
+		stats[stat] = cur
+
+
+func relic_def(id: String) -> Dictionary:
+	return relics.get(id, {})
 
 
 static func _read_json(path: String) -> Variant:

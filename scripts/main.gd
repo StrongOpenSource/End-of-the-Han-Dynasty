@@ -11,6 +11,7 @@ extends Node2D
 
 const SAVE_PATH := "user://save.json"
 const SUBSTEP := 1.0 / 30.0
+const SETTINGS_PATH := "user://settings.json"
 
 # --- Content + services (rebuilt when mods are toggled) ---
 var db: ContentDB = null
@@ -24,6 +25,7 @@ var stages: StageModule = null
 var defeat: DefeatModule = null
 var notices: NoticeModule = null
 var events: EventEngine = null
+var relic_mod: RelicModule = null
 var runner: ActionRunner = null
 var visuals: VisualLibrary = null
 
@@ -31,6 +33,8 @@ var state: RunState = null
 var game_state: String = "title"  # title / playing / paused / game_over
 var best_wave: int = 0
 var speed_scale: float = 1.0
+## Cast stratagems automatically once enough enemies are on the field (saved in settings).
+var auto_skills: bool = false
 
 # --- Wave runtime ---
 var wave_phase: String = "prep"  # prep / spawning / fighting
@@ -72,6 +76,7 @@ var fire_zones: Array[Dictionary] = []
 
 # --- Visual nodes ---
 var bg: BackgroundView
+var title_cast: TitleCast
 var world: Node2D
 var castle: CastleView
 var units_root: Node2D
@@ -109,8 +114,10 @@ func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)
 	var meta: Dictionary = _load_meta()
 	best_wave = int(meta["best_wave"])
+	_load_settings()
 	hud.set_speed_label(speed_scale)
-	hud.set_mute_label(false)
+	hud.set_mute_label(audio.muted)
+	hud.set_auto_label(auto_skills)
 	hud.show_title(bool(meta["has_save"]), best_wave)
 
 
@@ -134,6 +141,7 @@ func _init_modules() -> void:
 	stages = StageModule.new(db, enemies_mod)
 	defeat = DefeatModule.new(db, stages)
 	notices = NoticeModule.new(db)
+	relic_mod = RelicModule.new(db)
 	events = EventEngine.new(db, _on_event_actions)
 	runner = ActionRunner.new(self, db)
 	_rebuild_keymap()
@@ -196,6 +204,10 @@ func _build_scene() -> void:
 	bg.name = "Background"
 	bg.z_index = 0
 	add_child(bg)
+	title_cast = TitleCast.new()
+	title_cast.name = "TitleCast"
+	title_cast.visuals = visuals
+	add_child(title_cast)
 
 	world = Node2D.new()
 	world.name = "World"
@@ -245,6 +257,8 @@ func _connect_hud() -> void:
 	hud.pause_requested.connect(pause_game)
 	hud.speed_cycle_requested.connect(cycle_speed)
 	hud.mute_toggle_requested.connect(toggle_mute)
+	hud.auto_toggle_requested.connect(toggle_auto_skills)
+	hud.relic_chosen.connect(choose_relic)
 	hud.next_wave_requested.connect(early_call_wave)
 	hud.upgrade_pressed.connect(_on_upgrade_pressed)
 	hud.hero_pressed.connect(_on_hero_pressed)
@@ -350,6 +364,8 @@ func continue_game() -> void:
 	hud.show_playing()
 	fx.add_banner("第 %d 波" % state.wave, "重整旗鼓 · 继续守城", Palette.GOLD, 1.8)
 	audio.play("horn", -8.0, 0.95)
+	if not state.relic_offer.is_empty():
+		hud.show_relic_offer()
 	emit_event("game_start", {"resumed": true, "stage": state.stage_id})
 
 
@@ -380,6 +396,7 @@ func return_to_title() -> void:
 		save_current()
 	_clear_battlefield()
 	game_state = "title"
+	title_cast.visible = true
 	state = null
 	speed_scale = 1.0
 	wave_phase = "prep"
@@ -425,14 +442,39 @@ func cycle_speed() -> void:
 	audio.play("click", -10.0)
 
 
+func toggle_auto_skills() -> void:
+	auto_skills = not auto_skills
+	hud.set_auto_label(auto_skills)
+	_save_settings()
+	audio.play("click", -10.0)
+
+
+func _load_settings() -> void:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
+	if data is Dictionary:
+		auto_skills = bool((data as Dictionary).get("auto_skills", false))
+		audio.set_muted(bool((data as Dictionary).get("muted", false)))
+
+
+func _save_settings() -> void:
+	var f: FileAccess = FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"auto_skills": auto_skills, "muted": audio.muted}))
+
+
 func toggle_mute() -> void:
 	audio.set_muted(not audio.muted)
 	hud.set_mute_label(audio.muted)
+	_save_settings()
 	if not audio.muted:
 		audio.play("click", -8.0)
 
 
 func _clear_battlefield() -> void:
+	title_cast.visible = false
+	bg.set_dusk(false)
 	for e in enemies:
 		if is_instance_valid(e):
 			e.queue_free()
@@ -538,6 +580,10 @@ func _input(event: InputEvent) -> void:
 	match key:
 		KEY_SPACE:
 			pause_game()
+			get_viewport().set_input_as_handled()
+			return
+		KEY_A:
+			toggle_auto_skills()
 			get_viewport().set_input_as_handled()
 			return
 		KEY_F:
@@ -735,6 +781,7 @@ func _start_wave(wave: int) -> void:
 	spawn_queue = stages.spawn_schedule(state.stage_id, wave)
 	spawn_index = 0
 	var is_boss_wave: bool = stages.wave_is_boss(state.stage_id, wave)
+	bg.set_dusk(is_boss_wave)
 	if is_boss_wave:
 		var boss_id: String = stages.boss_for_wave(state.stage_id, wave)
 		var bd: Dictionary = enemies_mod.def(boss_id)
@@ -769,7 +816,8 @@ func _spawn_enemy(type_id: String) -> void:
 
 func _on_wave_cleared() -> void:
 	var cleared: int = state.wave
-	var bonus: int = stages.wave_clear_bonus(state.stage_id, cleared)
+	bg.set_dusk(false)
+	var bonus: int = int(round((stages.wave_clear_bonus(state.stage_id, cleared) + state.stat("clear_income")) * state.stat("gold_mult")))
 	var cid: String = stages.clear_bonus_currency(state.stage_id)
 	var added: int = currencies.grant(state, cid, bonus, "wave_clear")
 	notify_currency_changed(cid, added, "wave_clear")
@@ -788,6 +836,8 @@ func _on_wave_cleared() -> void:
 		sub = "斩敌赏金 +%d · 下一波首领将至！" % bonus
 	fx.add_banner("第 %d 波 已击退" % cleared, sub, Palette.GOLD, 1.9)
 	audio.play("coin", -8.0, 0.9)
+	if stages.wave_is_boss(state.stage_id, cleared) and relic_mod.make_offer(state, cleared, _rng):
+		hud.show_relic_offer()
 	refresh_ui()
 	emit_event("wave_cleared", {"wave": cleared, "bonus": added, "campaign_cleared": campaign_cleared})
 	save_current()
@@ -808,12 +858,34 @@ func _game_over() -> void:
 
 
 # =====================================================================
+# Relics
+# =====================================================================
+
+func _awaiting_relic() -> bool:
+	return state != null and not state.relic_offer.is_empty()
+
+
+func choose_relic(id: String) -> bool:
+	if state == null or game_state != "playing" or not relic_mod.choose(state, id):
+		return false
+	var d: Dictionary = relic_mod.def(id)
+	hud.hide_relic_offer()
+	fx.add_banner("获得宝物 · %s" % String(d.get("name", id)), String(d.get("desc", "")), db.color_of(String(d.get("accent", "")), Palette.GOLD), 2.0)
+	audio.play("recruit", -5.0)
+	castle.set_hp_ratio(state.castle_hp / maxf(state.wall_max_hp(), 0.001))
+	hero_unit.set_hp(hero_hp, state.hero_max_hp())
+	refresh_ui()
+	save_current()
+	return true
+
+
+# =====================================================================
 # Main loop
 # =====================================================================
 
 func _process(delta: float) -> void:
 	_update_shake()
-	if game_state != "playing":
+	if game_state != "playing" or _awaiting_relic():
 		return
 	var scaled: float = delta * speed_scale
 	var remaining: float = minf(scaled, 0.25)
@@ -854,6 +926,12 @@ func _step(dt: float) -> void:
 	if game_state != "playing" or state == null:
 		return
 	state.run_time += dt
+	var regen: float = state.stat("wall_regen")
+	if regen > 0.0 and state.castle_hp < state.wall_max_hp():
+		state.heal(state.wall_max_hp() * regen * dt)
+		castle.set_hp_ratio(state.castle_hp / maxf(state.wall_max_hp(), 0.001))
+	if auto_skills and not _debug_auto_skills:
+		_auto_cast_skills()
 	if events != null:
 		events.tick(dt)
 
@@ -931,6 +1009,8 @@ func _damage_mult() -> float:
 		m *= drum_damage_mult
 	if rally_timer > 0.0:
 		m *= rally_damage_mult
+	if state != null:
+		m *= state.stat("damage_mult")
 	return m
 
 
@@ -943,6 +1023,8 @@ func _speed_mult() -> float:
 		m *= rally_speed_mult
 	if haste_timer > 0.0:
 		m *= haste_speed_mult
+	if state != null:
+		m *= state.stat("team_speed_mult")
 	return m
 
 
@@ -1044,7 +1126,7 @@ func _damage_hero(amount: float) -> void:
 	if hero_hp <= 0.0:
 		hero_hp = 0.0
 		hero_alive = false
-		hero_down_timer = float(db.main_hero.get("revive_time", 6.0))
+		hero_down_timer = float(db.main_hero.get("revive_time", 6.0)) * state.stat("revive_mult")
 		hero_unit.set_down(true, hero_down_timer)
 		fx.add_text(hero_unit.position + Vector2(0.0, -128.0), "出阵武将负伤!", Color("#ffd166"), 22, 1.2, -30.0, 10.0, true)
 		add_trauma(0.45)
@@ -1182,6 +1264,7 @@ func _trigger_hero_ability(id: String, lvl: int) -> bool:
 	var did_hit: bool = bool(ctx.get("hit", false))
 	if heroes.requires_hit(id) and not did_hit:
 		return false
+	castle.trigger_hero(id)
 	return true
 
 
@@ -1213,6 +1296,7 @@ func spawn_minions(count: int, spec: Dictionary, from_pos: Vector2) -> int:
 	var spawned: int = 0
 	for i in can_spawn:
 		var m := Minion.new()
+		m.visuals = visuals
 		m.setup(spec, Vector2(base_x, db.ground_y + _rng.randf_range(-4.0, 4.0)))
 		var lane: float = float(i) * 12.0 - float(can_spawn - 1) * 6.0
 		m.lane_offset = lane
@@ -1276,7 +1360,7 @@ func _update_minions(dt: float) -> void:
 # =====================================================================
 
 func use_skill(id: String) -> void:
-	if game_state != "playing" or state == null:
+	if game_state != "playing" or state == null or _awaiting_relic():
 		return
 	if not skills.has(id):
 		return
@@ -1309,7 +1393,7 @@ func use_skill(id: String) -> void:
 		"world": self,
 	}
 	runner.run(skills.actions(id), ctx)
-	skill_cooldowns[id] = skills.cooldown(id)
+	skill_cooldowns[id] = skills.cooldown(id) * state.stat("skill_cd_mult")
 	refresh_ui()
 	emit_event("skill_cast", {"id": id, "wave": state.wave})
 
@@ -1499,7 +1583,7 @@ func _damage_enemy(enemy: Enemy, amount: float, pierce: float, crit: bool, sourc
 func _kill_enemy(enemy: Enemy) -> void:
 	if not enemy.alive:
 		return
-	var gold: int = enemy.bounty
+	var gold: int = int(round(enemy.bounty * state.stat("gold_mult")))
 	state.kills += 1
 	var pid: String = currencies.primary_id()
 	var added: int = currencies.grant(state, pid, gold, "kill")
@@ -1558,6 +1642,8 @@ func debug_start(seed_value: int = 12345, auto_buy: bool = true, auto_skills: bo
 func debug_autoplay(max_seconds: float = 900.0, max_wave: int = 60, dt: float = 0.05) -> Dictionary:
 	var elapsed: float = 0.0
 	while game_state == "playing" and elapsed < max_seconds and state.wave <= max_wave:
+		if _awaiting_relic():
+			choose_relic(state.relic_offer[0])
 		_debug_ai_timer -= dt
 		if _debug_ai_timer <= 0.0:
 			_debug_ai_timer = 0.35
@@ -1585,17 +1671,7 @@ func _debug_ai_tick() -> void:
 	if state == null or game_state != "playing":
 		return
 	if _debug_auto_skills:
-		if enemies.size() >= 5:
-			# Cast the most impactful stratagem first (drum -> arrow rain -> rock -> fire, then any extras).
-			var order: Array[String] = skills.order()
-			for i in range(order.size() - 1, -1, -1):
-				var sid: String = order[i]
-				if sid == "drum" and drum_timer > 0.0:
-					continue
-				if sid == "arrow_rain" and arrow_rain_timer > 0.0:
-					continue
-				if float(skill_cooldowns.get(sid, 0.0)) <= 0.0:
-					use_skill(sid)
+		_auto_cast_skills()
 	if not _debug_auto_buy:
 		return
 	# Spend like a reasonable player: keep the wall standing, recruit heroes, then upgrade efficiently.
@@ -1624,6 +1700,22 @@ func _debug_ai_tick() -> void:
 		if state.hero_level_of(id) > 0 and heroes.can_buy(state, id):
 			_on_hero_pressed(id)
 			return
+
+
+## Casts every ready stratagem once a real group of enemies (or a boss) is on the field.
+func _auto_cast_skills() -> void:
+	if enemies.size() < 5 and active_boss == null:
+		return
+	# Most impactful first (drum -> arrow rain -> rock -> fire, then any extras).
+	var order: Array[String] = skills.order()
+	for i in range(order.size() - 1, -1, -1):
+		var sid: String = order[i]
+		if sid == "drum" and drum_timer > 0.0:
+			continue
+		if sid == "arrow_rain" and arrow_rain_timer > 0.0:
+			continue
+		if float(skill_cooldowns.get(sid, 0.0)) <= 0.0 and skills.is_unlocked(state, sid):
+			use_skill(sid)
 
 
 func _gold_cost(cost: Dictionary) -> int:

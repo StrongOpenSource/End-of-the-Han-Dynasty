@@ -20,3 +20,7 @@ tools/font_sources/
 
 # 敌人贴图的 3D 源模型与渲染帧（体积较大，仅在本地重新生成序列帧时使用）
 tools/quaternius_rpg/
+
+# KayKit source packs (tools/fetch_kaykit.py)
+tools/kaykit_src/
+__pycache__/

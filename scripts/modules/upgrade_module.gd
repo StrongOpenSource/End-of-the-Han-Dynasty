@@ -87,4 +87,4 @@ func buy(state: RunState, id: String) -> Dictionary:
 
 
 func stats(state: RunState) -> Dictionary:
-	return db.compute_stats(state.upgrades)
+	return db.compute_stats(state.upgrades, state.relics)

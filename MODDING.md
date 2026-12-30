@@ -49,7 +49,7 @@ content/*.json  +  mods/<模组>/content/*.json
 | 新增货币 | `content/currencies.json` | 追加记录（如 `merit` 军功），花费里写 `{"gold": 520, "merit": 3}` 即可多货币结算 |
 | 新增公告 | `content/notices.json` | `placement: "title"` 进标题军情榜；`placement: "play"` 由事件/动作 `show_notice` 触发 |
 | 新增事件规则 | `content/events.json` | 写 `trigger` + `conditions` + `actions`，可选 `once` / `cooldown` / `every` |
-| 给角色换贴图（可选） | `content/visuals.json` | 按 `visual` 键登记 `single` / `sheet` / `atlas` 贴图，未定义的角色保持矢量绘制（见 4.10） |
+| 给角色换贴图（可选） | `content/visuals.json` | 按 `visual` 键登记 `single` / `sheet` / `atlas` 贴图，未定义的角色借用内置通用造型（见 4.10） |
 | 新增敌人 / 首领 | `content/enemies.json` | 普通敌人加进关卡 `pool`；首领设 `"boss": true` 并加进关卡 `bosses` |
 | 新增强化线 | `content/upgrades.json` | 写 `effects`（引用 `config.json → base_stats` 里的属性名） |
 | 改数值基线 | `content/config.json` | `base_stats`、`main_hero`、`archers`、`early_call` 等 |
@@ -159,9 +159,9 @@ content/*.json  +  mods/<模组>/content/*.json
 
 - 0 级未招募；首次购买花 `recruit_cost` 变为 1 级；之后每级花 `upgrade_base × upgrade_growth ^ (等级 - 1)`。
 - `ability.cooldown` 秒自动施放一次；`requires_hit: true` 时只有命中敌人才进入冷却（否则冷却立即回满、下帧重试）；`false` 为定时型（如华佗）。
-- `visual` 决定墙上立绘：内置 `zhang_fei` / `zhao_yun` / `huang_zhong` / `zhuge_liang` / `hua_tuo`；**未知值自动使用通用造型**（按 `accent` 上色 + `glyph` 胸字），所以新武将不画图也能直接上场。
+- `visual` 决定立绘：填内置武将 id（如 `zhang_fei` / `zhao_yun`）即复用其序列帧；**未知值自动使用通用武将造型**（按 `look.robe` 或 `accent` 染色），所以新武将不画图也能直接上场。
 - `role`：`attack`（攻击）/ `buff`（增益）/ `summon`（召唤）/ `support`（辅助），缺省 `attack`。用于武将卡上的角色标签，不限制技能类型。
-- `look`（可选）：数据驱动的通用立绘外观 `{"robe", "trim", "cape", "hat", "beard", "weapon", "weapon_color"}`，没有内置 `visual` 时按此绘制长袍、头饰、胡须与武器（`hat`: band/helmet/taoist/bun/lord/twin_bun/scholar/crown；`beard`: none/short/long/white；`weapon`: bow/blade/staff/fan/sword/scroll/gourd/spear）。省略时退回 `accent` + `glyph` 通用造型。
+- `look`（可选）：通用造型只读取 `look.robe` 作为染色；需要独立外观请在 `visuals.json` 提供贴图。
 - **被动光环武将**：`ability.passive: true` 时 `actions` 可为空，改为提供 `aura` 数组，每条为 `{"stat", "add" / "add_per_level", "mul" / "mul_per_level", "min", "max"}`。光环只在该守城武将登城（在 `state.garrison` 中）时生效，多条同类效果先累加 `add`、再累乘 `mul` 并夹在 `min` / `max` 之间。目前支持的 `stat`：`archer_damage`、`archer_crit_chance`、`hero_cooldown`。
 - 守城武将与将位：主城有固定数量的将位（`config.hero_slots.positions`），`state.garrison` 与将位一一对应。城墙上的武将统一称为**守城武将**。招募时自动填入首个空位；将位已满则进入后备，可在武将卡上点击「登城 / 撤下」或点击城墙将位调整。`CastleModule`（`scripts/modules/castle_module.gd`）负责登城、撤下、换位、后备名单与光环汇总，新增守城武将无需手动改坐标。
 - 召唤小兵属于**出阵单位**：在 `summon` 动作的 `unit` 中可用 `engage_range`（索敌范围，相对驻守位）、`max_advance`（最远推进距离）、`preferred_gap`（远程单位与目标保持的间距）控制其自动索敌与活动范围，详见第 5 节与 `config.json → main_hero` 的同类字段。
@@ -180,7 +180,7 @@ content/*.json  +  mods/<模组>/content/*.json
 ```
 
 - 首领额外写 `"boss": true` 与 `"title": "大贤良师"`。
-- `visual` 选择造型：内置 11 种（6 种兵 + 5 种首领）；未知值走通用造型（`turban`/`cloth`/`accent` 上色，首领自动加光环）。
+- `visual` 选择造型：内置 11 种（6 种兵 + 5 种首领）；未知值借用黄巾兵（首领借用华雄）造型，并按 `accent` 染色。
 - `spacing` 是同一组敌人依次出场的间隔秒数；`heal_power` / `heal_interval` / `heal_range` 供治疗型敌人使用。
 - 波次缩放：`hp`、`bounty`、`dmg`、`wall_dmg` 分别乘 `关卡.scaling.* ^ (波次 - 1)`。
 
@@ -330,7 +330,7 @@ content/*.json  +  mods/<模组>/content/*.json
 
 ### 4.10 `visuals.json` — 贴图视觉层（可选）
 
-默认所有角色都是运行时矢量绘制（`_draw()`）。如果想让某个 `visual` 改用位图，在 `content/visuals.json`（或模组的 `content/visuals.json`）追加记录，`id` 必须等于武将 / 敌人的 `visual` 字段值：
+内置角色使用 `content/visuals.json` 中的序列帧（由 `tools/build_kaykit.py` 生成）。模组可以用同样的格式新增或覆盖任意 `visual`，`id` 必须等于武将 / 敌人的 `visual` 字段值：
 
 | 字段 | 说明 |
 | --- | --- |
@@ -365,7 +365,7 @@ content/*.json  +  mods/<模组>/content/*.json
 
 - **动画名**：`idle`（待机）、`walk`（行走，敌人 / 出阵武将）、`attack`（攻击，敌人 / 出阵武将）、`down`（负伤，仅出阵武将）。缺失时自动回退：`attack → walk → idle`、`walk → idle`、`down → idle`。
 - **接入范围**：敌人（`enemy.gd`：按移动 / 攻击状态切 `walk` / `attack` / `idle`，叠加受击闪白与死亡补间）、守城武将（`castle_view.gd`：`idle` 帧动画，每个贴图武将使用独立子节点以支持 `nearest`）、出阵武将（`hero_unit.gd`：`idle` / `walk` / `attack` / `down`）。背景、特效、投射物仍为矢量绘制。
-- **回退**：`visuals.json` 没有对应记录、贴图文件不存在或记录校验失败（`ContentDB` 报错并丢弃该条）时，自动使用原有的 `_draw()` 矢量绘制，不会崩溃。
+- **回退**：`visuals.json` 没有对应记录、贴图文件不存在或记录校验失败（`ContentDB` 报错并丢弃该条）时，使用内置通用造型，不会崩溃。
 - **模组**：模组可自带 `sprites/` 目录并在自己的 `content/visuals.json` 中新增或覆盖任意 `visual`（同 `id` 深合并，`{"id": "...", "remove": true}` 可移除）。内置模组路径写 `res://mods/<id>/sprites/…`，用户模组写 `user://mods/<id>/sprites/…`。
 - **像素画**：把 `filter` 设为 `nearest`（只作用于该贴图节点，不影响矢量绘制与字体）；`scale` 用整数倍（如 `2.0`）保持像素清晰。
 - **导出提示**：Aseprite 可用 `aseprite -b hero.aseprite --sheet hero.png --data hero.json` 导出图集 + 帧表，把 JSON 的 `frames` 与帧名填进 `atlas` 记录即可；TexturePacker 的 JSON Hash `frames` 可直接粘贴。示例素材由 `python tools/gen_demo_sprites.py` 生成（纯标准库写 PNG，2×2 帧：上排 idle、下排 attack）。
@@ -456,7 +456,7 @@ mods/example_mod/
 ### 6.3 内置示例模组 `mods/example_mod`（军功犒赏）
 
 - 新增货币 `merit` 军功（上限 999，显示在顶栏铜钱右侧）；
-- 新增武将 `taishi_ci` 太史慈（招募花费 `520 铜钱 + 3 军功`，`visual: "taishi_ci"` 走通用立绘 + `太` 字）；
+- 新增武将 `taishi_ci` 太史慈（招募花费 `520 铜钱 + 3 军功`，`visual: "taishi_ci"` 使用模组自带贴图）；
 - 新增事件：开局提示 `mod_intro`、首领击杀 `mod_boss_merit`（军功 +2 并显示 `斩将获军功 +{granted_merit}`）、周期补给 `mod_supply_drop`（`interval` 30 秒，第 5 波后 50% 概率军功 +1）；
 - 新增 4 条公告（3 条局内 toast + 1 条标题军情榜，优先级 4）。
 
@@ -465,7 +465,7 @@ mods/example_mod/
 ### 6.4 模组能力边界
 
 - 可以：新增/覆盖/删除任何内容表记录、新增关卡、改写事件规则、用声明式动作组合新技能、用 `config.json` 覆盖布局与基础数值（深合并）。
-- 需要改代码：全新的动作类型（在 `ActionRunner` 加 `_op_*` 并登记 `KNOWN_OPS`）、全新的触发器（`EventEngine.KNOWN_TRIGGERS` + `main.gd` 里 `emit_event`）、全新的条件类型（`EventEngine.KNOWN_CONDITIONS` + `_eval_condition`）、全新的敌人/武将专属绘制造型（`enemy.gd` / `castle_view.gd`，普通武将可直接用 `look` 字典拼装外观，无需改代码）。
+- 需要改代码：全新的动作类型（在 `ActionRunner` 加 `_op_*` 并登记 `KNOWN_OPS`）、全新的触发器（`EventEngine.KNOWN_TRIGGERS` + `main.gd` 里 `emit_event`）、全新的条件类型（`EventEngine.KNOWN_CONDITIONS` + `_eval_condition`）、全新的内置角色造型（`tools/kaykit/units.gd`，模组直接提供贴图即可，无需改代码）。
 
 ---
 
@@ -598,3 +598,16 @@ python tools/gen_assets.py
 - 视觉（`visuals`）表另做 15 项走查（新建 → 切换 sheet → 保存 → 缺贴图报错 → 删除、示例模组视觉标签页、无 JS 异常）全部通过。
 
 `test_logic.gd` 会打印所有校验错误；若某条内容被丢弃，先看 `RESULT` 上方的 `FAIL:` 行或运行游戏打开「模组管理」查看错误列表。
+
+---
+
+## 宝物 `relics.json`
+
+首领波击退后从中随机抽三件供玩家选择。模组可在自己的 `content/relics.json` 新增、覆盖或移除（规则同其他内容表）。
+
+```json
+{"id": "yuxi", "name": "传国玉玺", "glyph": "玺", "accent": "#ffd45e", "desc": "击杀与过关所得铜钱增加 20%",
+ "max_stacks": 3, "effects": [{"stat": "gold_mult", "add_per_level": 0.2}]}
+```
+
+`effects` 与强化的写法相同（`add_per_level` / `mul_per_level` / `cap` / `min`，按持有层数计算），`stat` 必须是 `config.json → base_stats` 中的键；除原有属性外还可用 `gold_mult`、`damage_mult`、`team_speed_mult`、`skill_cd_mult`、`revive_mult`、`wall_regen`（每秒修复城墙上限的比例）和 `clear_income`。内容管理后台暂未提供宝物表的编辑界面，请直接编辑 JSON。

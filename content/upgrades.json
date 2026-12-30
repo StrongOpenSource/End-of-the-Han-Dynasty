@@ -67,5 +67,18 @@
       {"stat": "hero_damage", "add_per_level": 8.0}
     ],
     "heal_hero_on_buy": 1.0
+  },
+  {
+    "id": "farm",
+    "name": "屯田",
+    "glyph": "田",
+    "short": "每过一波额外收入 +14 铜钱",
+    "base_cost": {"gold": 80},
+    "growth": 1.2,
+    "accent": "#a8d06a",
+    "unlock": {"wave": 1},
+    "effects": [
+      {"stat": "clear_income", "add_per_level": 14.0}
+    ]
   }
 ]

@@ -96,20 +96,10 @@ func advance(dt: float) -> void:
 
 func _draw() -> void:
 	if kind == "arrow":
-		# drawn pointing +X, node rotated along flight direction
-		var col: Color = Color("#fff0b8") if crit else Color("#e8d9b8")
-		draw_line(Vector2(-26, 0), Vector2(6, 0), Color("#8a6a45"), 2.6)
-		draw_line(Vector2(-26, 0), Vector2(4, 0), col, 1.2)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(12, 0), Vector2(2, -4.0), Vector2(4, 0), Vector2(2, 4.0),
-		]), Color("#f5f1e4") if not crit else Color("#ffe27a"))
-		# fletching
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(-26, 0), Vector2(-33, -5.0), Vector2(-20, -2.0),
-		]), Color("#b8452f"))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(-26, 0), Vector2(-33, 5.0), Vector2(-20, 2.0),
-		]), Color("#d9b061"))
+		# the sprite points +X; the node is rotated along the flight direction
+		var tex: Texture2D = SpriteArt.scene("arrow")
+		var size: Vector2 = tex.get_size() * (0.72 if crit else 0.6)
+		draw_texture_rect(tex, Rect2(Vector2(14.0 - size.x, -size.y * 0.5), size), false, Color("#ffe27a") if crit else Color.WHITE)
 		if crit:
 			draw_circle(Vector2(8, 0), 9.0, Color(1.0, 0.85, 0.4, 0.28))
 	else:

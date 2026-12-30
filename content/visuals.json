@@ -1,248 +1,1260 @@
 [
   {
-    "id": "huangjin",
+    "id": "archer",
     "kind": "sheet",
-    "texture": "res://assets/sprites/enemies/monk.png",
+    "texture": "res://assets/sprites/units/archer.png",
     "frame": {
-      "w": 260,
-      "h": 160
+      "w": 230,
+      "h": 181
     },
     "anim": {
       "idle": {
         "row": 0,
         "frames": 8,
-        "fps": 2.56
+        "fps": 5.0
       },
       "walk": {
         "row": 1,
         "frames": 8,
-        "fps": 6.4
+        "fps": 9.41
       },
       "attack": {
         "row": 2,
         "frames": 8,
-        "fps": 9.6
+        "fps": 13.33
       },
       "down": {
         "row": 3,
         "frames": 8,
-        "fps": 6.84
+        "fps": 8.89
       }
     },
     "anchor": [
-      0.421,
-      0.898
+      0.7643,
+      0.8044
     ],
-    "offset": [
-      0,
-      0
-    ],
-    "scale": 0.6,
+    "scale": 0.5,
     "filter": "mipmap"
   },
   {
-    "id": "liukou",
+    "id": "cao_cao",
     "kind": "sheet",
-    "texture": "res://assets/sprites/enemies/rogue.png",
+    "texture": "res://assets/sprites/units/cao_cao.png",
     "frame": {
-      "w": 260,
-      "h": 160
+      "w": 247,
+      "h": 190
     },
     "anim": {
       "idle": {
         "row": 0,
         "frames": 8,
-        "fps": 2.56
+        "fps": 5.0
       },
       "walk": {
         "row": 1,
         "frames": 8,
-        "fps": 6.4
+        "fps": 9.41
       },
       "attack": {
         "row": 2,
         "frames": 8,
-        "fps": 10.7
+        "fps": 13.33
       },
       "down": {
         "row": 3,
         "frames": 8,
-        "fps": 6.84
+        "fps": 8.89
       }
     },
     "anchor": [
-      0.421,
-      0.898
+      0.7158,
+      0.8821
     ],
-    "offset": [
-      0,
-      0
-    ],
-    "scale": 0.6,
-    "filter": "mipmap"
-  },
-  {
-    "id": "lishi",
-    "kind": "sheet",
-    "texture": "res://assets/sprites/enemies/warrior.png",
-    "frame": {
-      "w": 260,
-      "h": 160
-    },
-    "anim": {
-      "idle": {
-        "row": 0,
-        "frames": 8,
-        "fps": 2.56
-      },
-      "walk": {
-        "row": 1,
-        "frames": 8,
-        "fps": 6.4
-      },
-      "attack": {
-        "row": 2,
-        "frames": 8,
-        "fps": 9.6
-      },
-      "down": {
-        "row": 3,
-        "frames": 8,
-        "fps": 6.84
-      }
-    },
-    "anchor": [
-      0.421,
-      0.898
-    ],
-    "offset": [
-      0,
-      0
-    ],
-    "scale": 0.6,
-    "filter": "mipmap"
-  },
-  {
-    "id": "tieqi",
-    "kind": "sheet",
-    "texture": "res://assets/sprites/enemies/ranger.png",
-    "frame": {
-      "w": 260,
-      "h": 160
-    },
-    "anim": {
-      "idle": {
-        "row": 0,
-        "frames": 8,
-        "fps": 2.56
-      },
-      "walk": {
-        "row": 1,
-        "frames": 8,
-        "fps": 6.4
-      },
-      "attack": {
-        "row": 2,
-        "frames": 8,
-        "fps": 12.7
-      },
-      "down": {
-        "row": 3,
-        "frames": 8,
-        "fps": 6.84
-      }
-    },
-    "anchor": [
-      0.421,
-      0.898
-    ],
-    "offset": [
-      0,
-      0
-    ],
-    "scale": 0.6,
-    "filter": "mipmap"
-  },
-  {
-    "id": "dunbing",
-    "kind": "sheet",
-    "texture": "res://assets/sprites/enemies/cleric.png",
-    "frame": {
-      "w": 260,
-      "h": 160
-    },
-    "anim": {
-      "idle": {
-        "row": 0,
-        "frames": 8,
-        "fps": 2.56
-      },
-      "walk": {
-        "row": 1,
-        "frames": 8,
-        "fps": 6.4
-      },
-      "attack": {
-        "row": 2,
-        "frames": 8,
-        "fps": 10.7
-      },
-      "down": {
-        "row": 3,
-        "frames": 8,
-        "fps": 6.84
-      }
-    },
-    "anchor": [
-      0.421,
-      0.898
-    ],
-    "offset": [
-      0,
-      0
-    ],
-    "scale": 0.6,
+    "scale": 0.5,
     "filter": "mipmap"
   },
   {
     "id": "daoshi",
     "kind": "sheet",
-    "texture": "res://assets/sprites/enemies/wizard.png",
+    "texture": "res://assets/sprites/units/daoshi.png",
     "frame": {
-      "w": 260,
-      "h": 160
+      "w": 299,
+      "h": 194
     },
     "anim": {
       "idle": {
         "row": 0,
         "frames": 8,
-        "fps": 2.56
+        "fps": 5.0
       },
       "walk": {
         "row": 1,
         "frames": 8,
-        "fps": 6.4
+        "fps": 9.41
       },
       "attack": {
         "row": 2,
         "frames": 8,
-        "fps": 10.7
+        "fps": 13.33
       },
       "down": {
         "row": 3,
         "frames": 8,
-        "fps": 6.84
+        "fps": 8.89
       }
     },
     "anchor": [
-      0.421,
-      0.898
+      0.491,
+      0.9
     ],
-    "offset": [
-      0,
-      0
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "diao_chan",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/diao_chan.png",
+    "frame": {
+      "w": 253,
+      "h": 201
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.6435,
+      0.8886
     ],
-    "scale": 0.6,
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "dong_zhuo",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/dong_zhuo.png",
+    "frame": {
+      "w": 385,
+      "h": 258
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.3473,
+      0.9118
+    ],
+    "scale": 0.3571,
+    "filter": "mipmap"
+  },
+  {
+    "id": "dunbing",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/dunbing.png",
+    "frame": {
+      "w": 289,
+      "h": 193
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.4678,
+      0.9064
+    ],
+    "scale": 0.463,
+    "filter": "mipmap"
+  },
+  {
+    "id": "gan_ning",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/gan_ning.png",
+    "frame": {
+      "w": 225,
+      "h": 203
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.7547,
+      0.8847
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "guan_yu",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/guan_yu.png",
+    "frame": {
+      "w": 445,
+      "h": 288
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.5253,
+      0.8041
+    ],
+    "scale": 0.3846,
+    "filter": "mipmap"
+  },
+  {
+    "id": "hero_default",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/hero_default.png",
+    "frame": {
+      "w": 320,
+      "h": 190
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.5619,
+      0.8821
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "hua_tuo",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/hua_tuo.png",
+    "frame": {
+      "w": 204,
+      "h": 184
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.7392,
+      0.9
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "hua_xiong",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/hua_xiong.png",
+    "frame": {
+      "w": 367,
+      "h": 261
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.4897,
+      0.9013
+    ],
+    "scale": 0.3571,
+    "filter": "mipmap"
+  },
+  {
+    "id": "huang_zhong",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/huang_zhong.png",
+    "frame": {
+      "w": 200,
+      "h": 168
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.724,
+      0.8607
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "huangjin",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/huangjin.png",
+    "frame": {
+      "w": 317,
+      "h": 202
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.5104,
+      0.8842
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "lishi",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/lishi.png",
+    "frame": {
+      "w": 315,
+      "h": 225
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.4214,
+      0.8722
+    ],
+    "scale": 0.4,
+    "filter": "mipmap"
+  },
+  {
+    "id": "liu_bei",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/liu_bei.png",
+    "frame": {
+      "w": 325,
+      "h": 195
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.5071,
+      0.839
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "liukou",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/liukou.png",
+    "frame": {
+      "w": 264,
+      "h": 163
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.4992,
+      0.8994
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "lv_bu",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/lv_bu.png",
+    "frame": {
+      "w": 470,
+      "h": 424
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.4654,
+      0.8803
+    ],
+    "scale": 0.3571,
+    "filter": "mipmap"
+  },
+  {
+    "id": "minion_liu_bei",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/minion_liu_bei.png",
+    "frame": {
+      "w": 228,
+      "h": 172
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.6439,
+      0.8407
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "minion_melee",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/minion_melee.png",
+    "frame": {
+      "w": 202,
+      "h": 158
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.702,
+      0.9215
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "minion_ranged",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/minion_ranged.png",
+    "frame": {
+      "w": 228,
+      "h": 172
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.6439,
+      0.8407
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "minion_sun_ce",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/minion_sun_ce.png",
+    "frame": {
+      "w": 275,
+      "h": 162
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.5156,
+      0.8926
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "minion_zuo_ci",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/minion_zuo_ci.png",
+    "frame": {
+      "w": 202,
+      "h": 158
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.702,
+      0.9215
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "sun_ce",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/sun_ce.png",
+    "frame": {
+      "w": 320,
+      "h": 211
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.5619,
+      0.8938
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "tiangong",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/tiangong.png",
+    "frame": {
+      "w": 413,
+      "h": 268
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.4981,
+      0.9039
+    ],
+    "scale": 0.3571,
+    "filter": "mipmap"
+  },
+  {
+    "id": "tieqi",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/tieqi.png",
+    "frame": {
+      "w": 345,
+      "h": 230
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.4678,
+      0.9156
+    ],
+    "scale": 0.4464,
+    "filter": "mipmap"
+  },
+  {
+    "id": "xiahou_dun",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/xiahou_dun.png",
+    "frame": {
+      "w": 262,
+      "h": 176
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.6748,
+      0.8727
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "xiao_qiao",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/xiao_qiao.png",
+    "frame": {
+      "w": 212,
+      "h": 195
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.7585,
+      0.8851
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "xun_yu",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/xun_yu.png",
+    "frame": {
+      "w": 213,
+      "h": 184
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.708,
+      0.9
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "yu_ji",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/yu_ji.png",
+    "frame": {
+      "w": 314,
+      "h": 201
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.5726,
+      0.9284
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "zhang_fei",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/zhang_fei.png",
+    "frame": {
+      "w": 342,
+      "h": 200
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.5257,
+      0.913
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "zhang_jiao",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/zhang_jiao.png",
+    "frame": {
+      "w": 414,
+      "h": 268
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.4921,
+      0.9039
+    ],
+    "scale": 0.3571,
+    "filter": "mipmap"
+  },
+  {
+    "id": "zhao_yun",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/zhao_yun.png",
+    "frame": {
+      "w": 320,
+      "h": 211
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.5619,
+      0.8938
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "zhuge_liang",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/zhuge_liang.png",
+    "frame": {
+      "w": 240,
+      "h": 188
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.67,
+      0.8809
+    ],
+    "scale": 0.5,
+    "filter": "mipmap"
+  },
+  {
+    "id": "zuo_ci",
+    "kind": "sheet",
+    "texture": "res://assets/sprites/units/zuo_ci.png",
+    "frame": {
+      "w": 218,
+      "h": 209
+    },
+    "anim": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 5.0
+      },
+      "walk": {
+        "row": 1,
+        "frames": 8,
+        "fps": 9.41
+      },
+      "attack": {
+        "row": 2,
+        "frames": 8,
+        "fps": 13.33
+      },
+      "down": {
+        "row": 3,
+        "frames": 8,
+        "fps": 8.89
+      }
+    },
+    "anchor": [
+      0.756,
+      0.8928
+    ],
+    "scale": 0.5,
     "filter": "mipmap"
   }
 ]
