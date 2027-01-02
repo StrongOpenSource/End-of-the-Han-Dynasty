@@ -38,6 +38,7 @@ func _initialize() -> void:
 	await process_frame
 
 	_test_title_state()
+	_test_camp_flow()
 	_test_manual_battle()
 	_test_enemy_sprite_animations()
 	_test_relics_and_auto_skills()
@@ -118,7 +119,47 @@ func _test_title_state() -> void:
 	_ok(not hud._mods_overlay.visible, "mod overlay hidden at boot")
 
 
+## Default flow: the camp waits for 战斗; 重试 replays a wave; popups pause auto battle.
+func _test_camp_flow() -> void:
+	_main.auto_battle = false
+	_main.start_new_game()
+	for i in 200:
+		_main._step(0.05)
+	_eq(_main.wave_phase, "prep", "camp waits for the battle button")
+	_ok(_main.hud._camp.visible and _main.hud._battle_row.visible, "camp widgets shown between waves")
+	_ok(not _main.hud._skill_row.visible, "skill bar hidden in camp")
+	_ok(_main.hud._retry_button.disabled, "nothing to retry on wave 1")
+	var gold: int = _main.state.gold
+	_main.start_battle()
+	_ok(_main.wave_phase != "prep", "battle button starts the wave")
+	_eq(_main.state.gold, gold, "no early bounty without a countdown")
+	_main.hud.refresh_all()
+	_ok(_main.hud._skill_row.visible and not _main.hud._camp.visible, "skill bar replaces the camp in battle")
+	_main.start_new_game()
+	_main.state.wave = 5
+	_main.retry_previous_wave()
+	_eq(_main.state.wave, 4, "retry fights the previous wave")
+	_ok(_main.wave_phase != "prep", "retry starts at once")
+	_main.start_new_game()
+	_main.hud._switch_tab(1)
+	_ok(_main.hud.popup_open() and _main.hud._roster_overlay.visible, "roster opens over the camp")
+	var timer: float = 3.0
+	_main.auto_battle = true
+	_main.prep_timer = timer
+	_main._step(0.5)
+	_eq(_main.prep_timer, timer, "countdown holds while a popup is open")
+	_main.hud.close_popups()
+	_main._step(0.5)
+	_ok(_main.prep_timer < timer, "countdown resumes after closing")
+	for page in ["relics", "skills", "notices", "records", "help"]:
+		_main.hud.show_info(page)
+		_ok(_main.hud._info_overlay.visible and _main.hud._info_list.get_child_count() > 0, "camp page " + page)
+	_main.hud.close_popups()
+
+
 func _test_manual_battle() -> void:
+	# The remaining scenarios run with the countdown flow.
+	_main.auto_battle = true
 	_main.start_new_game()
 	_eq(_main.game_state, "playing", "new game playing")
 	_ok(_main.state != null, "state created")
@@ -703,7 +744,7 @@ func _test_castle_summons() -> void:
 	# 左慈「撒豆成兵」: two melee talisman soldiers march out and cut down the front enemy.
 	_fresh_castle(["zuo_ci"])
 	_eq(_main.minions.size(), 0, "no minions before summoning")
-	var foe: Enemy = _place_enemy(470.0, 0.0)
+	var foe: Enemy = _place_enemy(646.0, 0.0)
 	_ok(_main._trigger_hero_ability("zuo_ci", 1), "zuo_ci summon fires")
 	_eq(_main.minions.size(), 2, "zuo_ci summons 2 talisman soldiers")
 	for m in _main.minions:
@@ -745,7 +786,7 @@ func _test_castle_summons() -> void:
 
 	# 刘备「桃园义从」: two ranged 出阵 units with their own acquire line and advance cap.
 	_fresh_castle(["liu_bei"])
-	var mark: Enemy = _place_enemy(620.0, 0.0)
+	var mark: Enemy = _place_enemy(796.0, 0.0)
 	var proj_before: int = _main.projectiles.size()
 	_ok(_main._trigger_hero_ability("liu_bei", 1), "liu_bei summon fires")
 	_eq(_main.minions.size(), 2, "liu_bei summons 2 archer retainers")
@@ -835,14 +876,14 @@ func _test_deployed_hero() -> void:
 	_eq(_main.hero_x, db.hero_x, "hero ignores enemies beyond the acquire line")
 	_ok(not _main.hero_moving, "hero stays idle at home without a target in range")
 	# Enemy inside the acquire line: hero marches out and stops block_offset left of it.
-	foe.position.x = 600.0
+	foe.position.x = 778.0
 	foe.hp = 5000.0
 	var t: float = 0.0
 	while t < 4.0:
 		_main._update_hero(0.05)
 		t += 0.05
 	var stop_gap: float = float(db.main_hero.get("block_offset", 46.0))
-	_ok(absf(_main.hero_x - (600.0 - stop_gap)) < 1.5, "hero advances to strike distance from the target (%.1f)" % _main.hero_x)
+	_ok(absf(_main.hero_x - (778.0 - stop_gap)) < 1.5, "hero advances to strike distance from the target (%.1f)" % _main.hero_x)
 	_ok(_main.hero_x <= _main.hero_max_x() + 0.01, "hero never passes the max advance line")
 	_eq(_main.hero_unit.position.x, _main.hero_x, "hero visual follows the runtime x")
 	_ok(not _main.hero_moving, "hero stops moving once in strike distance")
@@ -867,16 +908,16 @@ func _test_deployed_hero() -> void:
 		t += 0.05
 	_ok(absf(_main.hero_x - db.hero_x) < 0.5, "hero returns home when no target remains (%.1f)" % _main.hero_x)
 	# Enemies stop in front of the hero wherever he currently stands.
-	_main.hero_x = 500.0
-	_main.hero_unit.position = Vector2(500.0, db.ground_y)
-	var foe2: Enemy = _place_enemy(700.0, 0.0)
+	_main.hero_x = 678.0
+	_main.hero_unit.position = Vector2(678.0, db.ground_y)
+	var foe2: Enemy = _place_enemy(878.0, 0.0)
 	for i in 160:
 		_main._update_enemies(0.05)
-	var expected_stop: float = 500.0 + stop_gap + foe2.stop_x
+	var expected_stop: float = 678.0 + stop_gap + foe2.stop_x
 	_ok(absf(foe2.position.x - expected_stop) < 1.0, "enemy stops at hero_x + block_offset (%.1f vs %.1f)" % [foe2.position.x, expected_stop])
 	# Going down and reviving brings the hero back to the home post.
-	_main.hero_x = 560.0
-	_main.hero_unit.position = Vector2(560.0, db.ground_y)
+	_main.hero_x = 738.0
+	_main.hero_unit.position = Vector2(738.0, db.ground_y)
 	_main._damage_hero(99999.0)
 	_ok(not _main.hero_alive, "hero goes down when hp reaches zero")
 	_main.hero_down_timer = 0.01
@@ -899,14 +940,14 @@ func _test_minion_targeting() -> void:
 	_ok(absf(m.home_x - (base_home + m.lane_offset)) < 0.01, "minion home line derived from wall + hold_offset")
 	_eq(m.max_x, m.home_x + m.max_advance, "minion max advance line = home + max_advance")
 	_ok(absf(m.acquire_x() - (m.home_x + m.engage_range)) < 0.01, "minion acquire line = home + engage_range")
-	_ok(m.acquire_x() < 700.0, "minion does not acquire the far spawn point")
+	_ok(m.acquire_x() < 876.0, "minion does not acquire the far spawn point")
 	# Far enemy: minions stay at their home line (no rush to the right edge).
 	for i in 60:
 		_main._update_minions(0.05)
 	_ok(absf(m.position.x - m.home_x) < 2.0, "minions hold at home while enemies are outside their range (%.1f vs %.1f)" % [m.position.x, m.home_x])
 	_eq(far_foe.hp, 5000.0, "far enemy is untouched")
 	# Enemy walks into the acquire line: minions march out to melee range and strike.
-	far_foe.position.x = 620.0
+	far_foe.position.x = 796.0
 	for i in 80:
 		_main._update_minions(0.05)
 	_ok(m.position.x > m.home_x + 20.0, "minions advance toward an enemy inside their acquire line (%.1f)" % m.position.x)
@@ -931,11 +972,11 @@ func _test_minion_targeting() -> void:
 	var archer: Minion = _main.minions[0]
 	archer.life = 99.0
 	_eq(archer.acquire_x(), minf(archer.home_x + archer.engage_range, archer.range_x), "ranged minion acquire line capped by range_x")
-	_ok(archer.acquire_x() <= 660.0 + 0.01, "ranged minion only acquires enemies inside range_x")
+	_ok(archer.acquire_x() <= db.archer_range_x + 0.01, "ranged minion only acquires enemies inside range_x")
 	for i in 40:
 		_main._update_minions(0.05)
 	_ok(absf(archer.position.x - archer.home_x) < 2.0, "ranged minion waits at home with no target in range")
-	distant.position.x = 640.0
+	distant.position.x = 816.0
 	var proj_before: int = _main.projectiles.size()
 	for i in 40:
 		_main._update_minions(0.05)

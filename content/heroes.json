@@ -343,8 +343,8 @@
         {
           "op": "fx_text",
           "pos": {
-            "x": 270,
-            "y": 250
+            "x": 384,
+            "y": 200
           },
           "text": "+{healed_wall:%.0f}",
           "color": "#9ae08a",
@@ -399,7 +399,7 @@
         {
           "op": "arrow_volley",
           "count": 3,
-          "range_x": 660,
+          "range_x": 836,
           "damage": {
             "base": 34,
             "per_level": 8
@@ -1221,7 +1221,7 @@
             "reach": 0,
             "scale": 0.76,
             "max_active": 6,
-            "range_x": 660,
+            "range_x": 836,
             "pierce": 0.2,
             "engage_range": 280,
             "max_advance": 110,

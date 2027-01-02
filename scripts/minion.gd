@@ -20,7 +20,7 @@ var reach: float = 60.0
 var pierce: float = 0.0
 var body_scale: float = 0.8
 var hold_offset: float = 48.0
-var range_x: float = 660.0
+var range_x: float = 836.0
 ## 出阵单位的驻守位（home_x）与最远推进线（max_x）：无目标时回到 home_x，
 ## 索敌时最多推进到 max_x，不会一路追到战场最右侧。
 var home_x: float = 0.0
@@ -59,7 +59,7 @@ func setup(spec: Dictionary, spawn_pos: Vector2) -> void:
 	pierce = float(spec.get("pierce", 0.0))
 	body_scale = float(spec.get("scale", 0.8))
 	hold_offset = float(spec.get("hold_offset", 48.0))
-	range_x = float(spec.get("range_x", 660.0))
+	range_x = float(spec.get("range_x", 836.0))
 	home_x = float(spec.get("home_x", spawn_pos.x))
 	max_advance = maxf(0.0, float(spec.get("max_advance", 130.0)))
 	max_x = float(spec.get("max_x", home_x + max_advance))

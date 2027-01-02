@@ -35,6 +35,8 @@ var best_wave: int = 0
 var speed_scale: float = 1.0
 ## Cast stratagems automatically once enough enemies are on the field (saved in settings).
 var auto_skills: bool = false
+## Off (default): the camp waits for the 战斗 button. On: the next wave starts after a short countdown.
+var auto_battle: bool = false
 
 # --- Wave runtime ---
 var wave_phase: String = "prep"  # prep / spawning / fighting
@@ -118,7 +120,14 @@ func _ready() -> void:
 	hud.set_speed_label(speed_scale)
 	hud.set_mute_label(audio.muted)
 	hud.set_auto_label(auto_skills)
+	hud.set_auto_battle_label(auto_battle)
 	hud.show_title(bool(meta["has_save"]), best_wave)
+	# A real launch lands straight in the camp (the home screen); the title stays one tap away.
+	if get_tree().current_scene == self:
+		if bool(meta["has_save"]):
+			continue_game()
+		else:
+			start_new_game()
 
 
 func _main_hero_visual() -> String:
@@ -258,8 +267,11 @@ func _connect_hud() -> void:
 	hud.speed_cycle_requested.connect(cycle_speed)
 	hud.mute_toggle_requested.connect(toggle_mute)
 	hud.auto_toggle_requested.connect(toggle_auto_skills)
+	hud.auto_battle_toggle_requested.connect(toggle_auto_battle)
+	hud.retry_previous_requested.connect(retry_previous_wave)
+	hud.save_requested.connect(save_now)
 	hud.relic_chosen.connect(choose_relic)
-	hud.next_wave_requested.connect(early_call_wave)
+	hud.next_wave_requested.connect(start_battle)
 	hud.upgrade_pressed.connect(_on_upgrade_pressed)
 	hud.hero_pressed.connect(_on_hero_pressed)
 	hud.garrison_pressed.connect(_on_garrison_pressed)
@@ -342,7 +354,7 @@ func start_new_game() -> void:
 	hud.bind_state(state)
 	hud.show_playing()
 	var sub: String = String(stages.def(state.stage_id).get("subtitle", stages.display_name(state.stage_id)))
-	fx.add_banner("第 1 波", "%s · 备战 %.0f 秒" % [sub, first_prep], Palette.GOLD, 2.0)
+	fx.add_banner("第 1 波", "%s · %s" % [sub, "备战 %.0f 秒" % first_prep if auto_battle else "整备完毕，点「战斗」迎敌"], Palette.GOLD, 2.0)
 	audio.play("horn", -8.0, 0.95)
 	save_current()
 	emit_event("game_start", {"resumed": false, "stage": state.stage_id})
@@ -449,19 +461,56 @@ func toggle_auto_skills() -> void:
 	audio.play("click", -10.0)
 
 
+func toggle_auto_battle() -> void:
+	auto_battle = not auto_battle
+	hud.set_auto_battle_label(auto_battle)
+	if auto_battle and state != null and wave_phase == "prep":
+		prep_timer = stages.prep_time(state.stage_id)
+	_save_settings()
+	audio.play("click", -10.0)
+
+
+## The 战斗 button: march out against the next wave. Under 自动战斗 an early start pays a bounty.
+func start_battle() -> void:
+	if game_state != "playing" or state == null or wave_phase != "prep" or _awaiting_relic():
+		return
+	if auto_battle:
+		early_call_wave()
+		return
+	_start_wave(state.wave)
+	emit_event("early_call", {"bonus": 0, "wave": state.wave})
+
+
+## The 重试 button: fight the previous wave again for its gold; clearing it returns here.
+func retry_previous_wave() -> void:
+	if game_state != "playing" or state == null or wave_phase != "prep" or state.wave <= 1 or _awaiting_relic():
+		return
+	state.wave -= 1
+	_start_wave(state.wave)
+
+
+func save_now() -> void:
+	if state == null:
+		return
+	save_current()
+	audio.play("click", -8.0)
+	hud.toast("进度已保存", Palette.GOLD)
+
+
 func _load_settings() -> void:
 	if not FileAccess.file_exists(SETTINGS_PATH):
 		return
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
 	if data is Dictionary:
 		auto_skills = bool((data as Dictionary).get("auto_skills", false))
+		auto_battle = bool((data as Dictionary).get("auto_battle", false))
 		audio.set_muted(bool((data as Dictionary).get("muted", false)))
 
 
 func _save_settings() -> void:
 	var f: FileAccess = FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"auto_skills": auto_skills, "muted": audio.muted}))
+		f.store_string(JSON.stringify({"auto_skills": auto_skills, "auto_battle": auto_battle, "muted": audio.muted}))
 
 
 func toggle_mute() -> void:
@@ -569,7 +618,9 @@ func _input(event: InputEvent) -> void:
 		return
 	var key: int = key_event.keycode
 	if key == KEY_ESCAPE:
-		if game_state == "playing":
+		if game_state == "playing" and hud.popup_open() and not _awaiting_relic():
+			hud.close_popups()
+		elif game_state == "playing":
 			pause_game()
 		elif game_state == "paused":
 			resume_game()
@@ -829,7 +880,7 @@ func _on_wave_cleared() -> void:
 	spawn_index = 0
 	var campaign_cleared: bool = cleared >= stages.waves_total(state.stage_id)
 	var next_is_boss: bool = stages.wave_is_boss(state.stage_id, state.wave)
-	var sub: String = "斩敌赏金 +%d · 下一波即将来袭" % bonus
+	var sub: String = "斩敌赏金 +%d · %s" % [bonus, "下一波即将来袭" if auto_battle else "回营整备"]
 	if campaign_cleared:
 		sub = "斩敌赏金 +%d · 战役告捷！" % bonus
 	elif next_is_boss:
@@ -927,7 +978,7 @@ func _step(dt: float) -> void:
 		return
 	state.run_time += dt
 	var regen: float = state.stat("wall_regen")
-	if regen > 0.0 and state.castle_hp < state.wall_max_hp():
+	if regen > 0.0 and wave_phase != "prep" and state.castle_hp < state.wall_max_hp():
 		state.heal(state.wall_max_hp() * regen * dt)
 		castle.set_hp_ratio(state.castle_hp / maxf(state.wall_max_hp(), 0.001))
 	if auto_skills and not _debug_auto_skills:
@@ -952,7 +1003,7 @@ func _step(dt: float) -> void:
 		haste_timer = maxf(0.0, haste_timer - dt)
 
 	# --- Wave phase ---
-	if wave_phase == "prep":
+	if wave_phase == "prep" and auto_battle and not hud.popup_open():
 		prep_timer -= dt
 		if prep_timer <= 0.0:
 			_start_wave(state.wave)
@@ -972,6 +1023,7 @@ func _step(dt: float) -> void:
 
 	# --- Recruited wall heroes ---
 	_update_wall_heroes(dt)
+	_sync_hero_charge()
 
 	# --- Summoned minions ---
 	_update_minions(dt)
@@ -1221,6 +1273,16 @@ func _archer_crit_value() -> float:
 # =====================================================================
 # Recruited wall heroes
 # =====================================================================
+
+## 0..1 readiness of every garrisoned hero's ability, drawn as the bar above each tower slot.
+func _sync_hero_charge() -> void:
+	for id in state.garrison:
+		var hid: String = String(id)
+		if hid == "":
+			continue
+		var cd: float = float(heroes.def(hid).get("ability", {}).get("cooldown", 0.0))
+		castle.hero_charge[hid] = 1.0 if cd <= 0.0 else clampf(1.0 - float(hero_timers.get(hid, 0.0)) / cd, 0.0, 1.0)
+
 
 func _update_wall_heroes(dt: float) -> void:
 	if state == null or castle_mod == null:
@@ -1636,6 +1698,7 @@ func debug_start(seed_value: int = 12345, auto_buy: bool = true, auto_skills: bo
 	_debug_auto_buy = auto_buy
 	_debug_auto_skills = auto_skills
 	_debug_ai_timer = 0.0
+	auto_battle = true
 	start_new_game()
 
 
@@ -1644,6 +1707,7 @@ func debug_autoplay(max_seconds: float = 900.0, max_wave: int = 60, dt: float = 
 	while game_state == "playing" and elapsed < max_seconds and state.wave <= max_wave:
 		if _awaiting_relic():
 			choose_relic(state.relic_offer[0])
+		auto_battle = true
 		_debug_ai_timer -= dt
 		if _debug_ai_timer <= 0.0:
 			_debug_ai_timer = 0.35

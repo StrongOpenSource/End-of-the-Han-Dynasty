@@ -28,7 +28,7 @@
     "actions": [
       {"op": "fx_boulders", "count": 8, "radius": 20, "radius_per_target": 0.4, "delay": 0.3},
       {"op": "damage_all", "damage": {"base": 80, "per_wave": 45}, "pierce": 0.5, "stun": 1.2, "source": "skill"},
-      {"op": "fx_text", "pos": {"x": 704, "y": 220}, "text": "落石!", "color": "#e6d3b3", "size": 28, "life": 1.0, "rise": -28, "gravity": 10, "serif": true},
+      {"op": "fx_text", "pos": {"x": 880, "y": 220}, "text": "落石!", "color": "#e6d3b3", "size": 28, "life": 1.0, "rise": -28, "gravity": 10, "serif": true},
       {"op": "sound", "name": "rock", "volume_db": -4},
       {"op": "trauma", "amount": 0.65}
     ]

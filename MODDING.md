@@ -321,7 +321,7 @@ content/*.json  +  mods/<模组>/content/*.json
 
 ### 4.9 `config.json` — 布局与基础数值
 
-- `layout`：`view_w`、`view_h`、`hud_top_h`、`panel_top_y`、`ground_y`、`wall_x`、`wall_top_y`、`hero_x`、`spawn_x`（同时驱动背景、城墙、站位与 HUD 底栏高度）。
+- `layout`：`view_w`、`view_h`、`hud_top_h`、`panel_top_y`、`ground_y`、`wall_x`、`wall_top_y`、`hero_x`、`spawn_x`（驱动背景、城楼与站位）。
 - `main_hero`：出阵武将（关羽）的 `name`、`glyph`、`revive_time`、`cleave_targets`、`pierce`、`reach`、`block_offset`、`attack_from_x`，以及自动索敌与推进范围：`move_speed`（移动速度）、`max_advance`（最远推进距离，最远推进线 = `layout.hero_x + max_advance`）、`engage_range`（索敌范围，索敌线 = `layout.hero_x + engage_range`）。出阵武将与召唤小兵共用 `DeployModule`（`scripts/modules/deploy_module.gd`）的索敌与站位计算：在驻守位 `home_x` 与最远推进线 `max_x` 之间移动，只响应索敌线内的敌人，没有目标时回到驻守位。
 - `archers`：`count`、`range_x`、`spots`（弓手站位；数量与站位不一致时自动按 `count` 均分）。
 - `hero_slots.positions`：城墙将位坐标数组 `[[x, y], ...]`，下标即 `state.garrison` 的槽位下标（基础内容为 15 个：上排 8 个 y=342，下排 7 个 y=448 并绕开城门拱洞）。省略时回退为同样的两层木台 15 个默认将位。

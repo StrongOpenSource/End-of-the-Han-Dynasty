@@ -32,11 +32,12 @@ func _draw() -> void:
 	_draw_sun()
 	_draw_clouds()
 	var shade: Color = Color.WHITE.lerp(Color(0.96, 0.7, 0.68), _dusk)
-	_blit(_far, Vector2(0, 230), shade)
+	draw_rect(Rect2(0, 500, _view_w(), 110), Color("#6f9c42") * shade)
+	_blit(_far, Vector2(0, 280), shade)
 	# Fill below the rendered strip so tall windows never show the clear colour.
-	draw_rect(Rect2(0, 560, _view_w(), 400), Color("#56813a") * shade)
-	_blit(_woods, Vector2(0, 300), shade)
-	_blit(_land, Vector2(0, 470), shade)
+	draw_rect(Rect2(0, 610, _view_w(), 500), Color("#6f9c42") * shade)
+	_blit(_woods, Vector2(0, 340), shade)
+	_blit(_land, Vector2(0, 500), shade)
 	_draw_range_line()
 
 
@@ -80,10 +81,13 @@ func _draw_clouds() -> void:
 func _draw_range_line() -> void:
 	# Marker showing where the wall archers can first reach the enemy column.
 	var x: float = ContentDB.shared().archer_range_x
+	var ground: float = ContentDB.shared().ground_y
 	var col := Color(1.0, 0.97, 0.86, 0.75)
-	var y: float = 502.0
-	while y < 544.0:
-		draw_line(Vector2(x, y), Vector2(x, minf(y + 6.0, 544.0)), col, 3.0)
+	var y: float = ground - 14.0
+	while y < ground + 40.0:
+		draw_line(Vector2(x, y), Vector2(x, minf(y + 6.0, ground + 40.0)), col, 3.0)
 		y += 11.0
-	draw_line(Vector2(x, 502.0), Vector2(x, 466.0), Color("#74462b"), 4.0)
-	draw_colored_polygon(PackedVector2Array([Vector2(x, 466.0), Vector2(x + 24.0, 473.0), Vector2(x, 481.0)]), Color("#e8503f"))
+	draw_line(Vector2(x, ground - 14.0), Vector2(x, ground - 50.0), Color("#74462b"), 4.0)
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(x, ground - 50.0), Vector2(x + 24.0, ground - 43.0), Vector2(x, ground - 35.0),
+	]), Color("#e8503f"))

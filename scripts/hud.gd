@@ -17,6 +17,9 @@ signal mute_toggle_requested
 signal auto_toggle_requested
 signal relic_chosen(id: String)
 signal next_wave_requested
+signal retry_previous_requested
+signal auto_battle_toggle_requested
+signal save_requested
 signal upgrade_pressed(id: String)
 signal hero_pressed(id: String)
 signal garrison_pressed(id: String)
@@ -68,19 +71,36 @@ var _boss_box: VBoxContainer
 var _boss_name: Label
 var _boss_bar: ProgressBar
 
-# Bottom panel
-var _bottom_panel: PanelContainer
+# Camp (home) widgets: town buildings, castle/archer panel, icon grid, popups
+var _camp: Control
+var _town: Control
+var _side_buttons: VBoxContainer
+var _extra_row: HFlowContainer
 var _tab_upgrades: Button
 var _tab_heroes: Button
+var _roster_overlay: Control
+var _roster_hint: Label
 var _cards_scroll: ScrollContainer
-var _cards_row: HBoxContainer
+var _cards_row: GridContainer
 var _upgrade_cards: Dictionary = {}
 var _hero_cards: Dictionary = {}
-var _right_panel: VBoxContainer
+var _info_overlay: Control
+var _info_title: Label
+var _info_list: VBoxContainer
+var _info_close: Button
+
+# Bottom corners: round system buttons (left), 重试/战斗 or skills (right)
+var _round_row: HBoxContainer
+var _auto_battle_button: Button
+var _save_button: Button
+var _retry_button: Button
+var _battle_row: HBoxContainer
 var _skill_row: HBoxContainer
 var _skill_buttons: Dictionary = {}
 var _skill_bars: Dictionary = {}
-var _bottom_hint: Label
+var _stage_bar: ProgressBar
+var _main_hp_label: Label
+var _main_hp_bar: ProgressBar
 
 # Title overlay
 var _title_overlay: Control
@@ -126,9 +146,12 @@ func _ready() -> void:
 	_build_root()
 	_build_top_bar()
 	_build_preview_and_boss()
-	_build_bottom_panel()
+	_build_camp()
+	_build_corners()
 	# Toast is built before the overlays so modal layers always cover it.
 	_build_toast()
+	_build_roster_overlay()
+	_build_info_overlay()
 	_build_title_overlay()
 	_build_mods_overlay()
 	_build_relic_overlay()
@@ -155,6 +178,7 @@ func on_content_reloaded() -> void:
 	_rebuild_currencies()
 	_rebuild_cards()
 	_rebuild_skills()
+	close_popups()
 	_rebuild_title_notices()
 	_refresh_title_hint()
 	_refresh_mod_list()
@@ -394,6 +418,57 @@ func _build_theme() -> Theme:
 	t.set_color("font_pressed_color", "MiniButton", Palette.GOLD_BRIGHT)
 	t.set_color("font_disabled_color", "MiniButton", Palette.TEXT_MUTED)
 
+	# ---- Camp buttons: BigButton (blue upgrade plates), TileButton (icon squares), RoundButton, TownButton ----
+	_button_styles(
+		"BigButton",
+		_sb(Color("#3f7fd6"), Color("#1c3f78"), 3, 8, 10, 6),
+		_sb(Color("#5296ea"), Palette.GOLD_BRIGHT, 3, 8, 10, 6),
+		_sb(Color("#3268b4"), Palette.GOLD, 3, 8, 10, 6),
+		_sb(Color("#3b4566"), Palette.BORDER_FAINT, 3, 8, 10, 6),
+		_sb(Color(0, 0, 0, 0), Palette.GOLD_BRIGHT, 3, 8, 10, 6)
+	)
+	_button_styles(
+		"TileButton",
+		_sb(Color("#8a6444"), Color("#4a2f1c"), 3, 6, 4, 4),
+		_sb(Color("#a07752"), Palette.GOLD_BRIGHT, 3, 6, 4, 4),
+		_sb(Color("#6f4f35"), Palette.GOLD, 3, 6, 4, 4),
+		_sb(Color("#4a4250"), Palette.BORDER_FAINT, 3, 6, 4, 4),
+		_sb(Color(0, 0, 0, 0), Palette.GOLD_BRIGHT, 3, 6, 4, 4)
+	)
+	_button_styles(
+		"RoundButton",
+		_sb(Color("#4b5684"), Color("#1b1e33"), 3, 34, 2, 4),
+		_sb(Color("#5c69a0"), Palette.GOLD_BRIGHT, 3, 34, 2, 4),
+		_sb(Color("#38416a"), Palette.GOLD, 3, 34, 2, 4),
+		_sb(Color("#2b2f47"), Palette.BORDER_FAINT, 3, 34, 2, 4),
+		_sb(Color(0, 0, 0, 0), Palette.GOLD_BRIGHT, 3, 34, 2, 4)
+	)
+	_button_styles(
+		"TownButton",
+		_sb(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 10, 0, 0),
+		_sb(Color(1.0, 0.95, 0.75, 0.22), Palette.GOLD_BRIGHT, 2, 10, 0, 0),
+		_sb(Color(1.0, 0.95, 0.75, 0.34), Palette.GOLD, 2, 10, 0, 0),
+		_sb(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 10, 0, 0),
+		_sb(Color(0, 0, 0, 0), Palette.GOLD_BRIGHT, 2, 10, 0, 0)
+	)
+	for v in ["BigButton", "TileButton", "RoundButton", "TownButton"]:
+		t.set_color("font_color", v, Color("#fff6e2"))
+		t.set_color("font_hover_color", v, Color.WHITE)
+		t.set_color("font_pressed_color", v, Palette.GOLD_BRIGHT)
+		t.set_color("font_focus_color", v, Color.WHITE)
+		t.set_color("font_outline_color", v, Color(0.08, 0.06, 0.1, 0.9))
+		t.set_constant("outline_size", v, 4)
+	t.set_font_size("font_size", "TileButton", 14)
+	t.set_font_size("font_size", "RoundButton", 12)
+
+	var wall_fill := _sb(Color("#d8483c"), Color("#f0a07a"), 1, 5, 0, 0)
+	var ally_fill := _sb(Color("#3f8fe0"), Color("#9fd0ff"), 1, 5, 0, 0)
+	var stage_fill := _sb(Color("#57b548"), Color("#b6ec8a"), 1, 5, 0, 0)
+	for pair in [["WallBar", wall_fill], ["AllyBar", ally_fill], ["StageBar", stage_fill]]:
+		t.set_stylebox("background", pair[0], _sb(Color("#1d2036"), Color("#0e0f1c"), 2, 5, 0, 0))
+		t.set_stylebox("fill", pair[0], pair[1])
+		_variation("ProgressBar", pair[0])
+
 	# ---- Panels ----
 	var top_sb := StyleBoxFlat.new()
 	top_sb.bg_color = Color(0.17, 0.19, 0.31, 0.95)
@@ -498,111 +573,91 @@ func _button(text: String, variation: String = "") -> Button:
 	return b
 
 
+## Anchors `c` to a point of the screen (0..1) with a pixel rectangle relative to it.
+func _place(c: Control, anchor: Vector2, rect: Rect2) -> void:
+	c.anchor_left = anchor.x
+	c.anchor_right = anchor.x
+	c.anchor_top = anchor.y
+	c.anchor_bottom = anchor.y
+	c.offset_left = rect.position.x
+	c.offset_top = rect.position.y
+	c.offset_right = rect.end.x
+	c.offset_bottom = rect.end.y
+
+
+func _layer(name_text: String, parent: Control) -> Control:
+	var c := Control.new()
+	c.name = name_text
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(c)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return c
+
+
+## A labelled bar: the text sits inside the bar, like the HP / MP strips of the reference layout.
+func _meter(parent: Control, variation: String, width: float) -> Array:
+	var bar := ProgressBar.new()
+	bar.theme_type_variation = variation
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(width, 22)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(bar)
+	var lbl := _label("", "SmallLabel")
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_color_override("font_color", Color.WHITE)
+	lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.08, 0.95))
+	lbl.add_theme_constant_override("outline_size", 5)
+	bar.add_child(lbl)
+	lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return [bar, lbl]
+
+
 func _build_top_bar() -> void:
-	var bar := PanelContainer.new()
-	bar.name = "TopBar"
-	bar.theme_type_variation = "TopPanel"
-	bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	_root.add_child(bar)
-	bar.anchor_left = 0.0
-	bar.anchor_right = 1.0
-	bar.anchor_top = 0.0
-	bar.anchor_bottom = 0.0
-	bar.offset_left = 0.0
-	bar.offset_right = 0.0
-	bar.offset_top = 0.0
-	bar.offset_bottom = 64.0
-	bar.custom_minimum_size = Vector2(0, 64)
+	var top: Control = _layer("TopBar", _root)
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	bar.add_child(row)
+	_pause_button = _button("← 菜单", "TileButton")
+	top.add_child(_pause_button)
+	_place(_pause_button, Vector2.ZERO, Rect2(12, 10, 104, 44))
+	_pause_button.tooltip_text = "暂停菜单（Esc / 空格）"
+	_pause_button.pressed.connect(func() -> void: pause_requested.emit())
 
-	var wave_box := VBoxContainer.new()
-	wave_box.add_theme_constant_override("separation", 0)
-	wave_box.custom_minimum_size = Vector2(110, 0)
-	wave_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(wave_box)
-	_wave_label = _label("第 1 波", "GoldLabel")
-	wave_box.add_child(_wave_label)
-	_phase_label = _label("备战 3.0s", "SmallLabel")
-	wave_box.add_child(_phase_label)
-	row.add_child(_top_separator())
-
+	var money := PanelContainer.new()
+	money.theme_type_variation = "PillPanel"
+	money.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(money)
+	_place(money, Vector2.ZERO, Rect2(128, 12, 0, 40))
 	_currency_row = HBoxContainer.new()
 	_currency_row.add_theme_constant_override("separation", 14)
-	_currency_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_currency_row)
+	money.add_child(_currency_row)
 	_rebuild_currencies()
-	row.add_child(_top_separator())
 
-	var hp_box := VBoxContainer.new()
-	hp_box.add_theme_constant_override("separation", 3)
-	hp_box.custom_minimum_size = Vector2(220, 0)
-	hp_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(hp_box)
-	_hp_label = _label("城墙 700 / 700", "SmallLabel")
-	hp_box.add_child(_hp_label)
-	_hp_bar = ProgressBar.new()
-	_hp_bar.theme_type_variation = "HPBar"
-	_hp_bar.show_percentage = false
-	_hp_bar.custom_minimum_size = Vector2(216, 12)
-	_hp_bar.max_value = 700.0
-	_hp_bar.value = 700.0
-	hp_box.add_child(_hp_bar)
+	var stage_box := VBoxContainer.new()
+	stage_box.add_theme_constant_override("separation", 2)
+	stage_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(stage_box)
+	_place(stage_box, Vector2(0.5, 0.0), Rect2(-160, 8, 320, 56))
+	var stage_meter: Array = _meter(stage_box, "StageBar", 320)
+	_stage_bar = stage_meter[0]
+	_wave_label = stage_meter[1]
+	_phase_label = _label("整备中", "SmallLabel")
+	_phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_phase_label.add_theme_color_override("font_color", Color.WHITE)
+	_phase_label.add_theme_color_override("font_outline_color", Color(0.08, 0.09, 0.18, 0.9))
+	_phase_label.add_theme_constant_override("outline_size", 5)
+	stage_box.add_child(_phase_label)
 
-	row.add_child(_top_separator())
-	_kills_label = _label("击杀 0", "SmallLabel")
-	_kills_label.custom_minimum_size = Vector2(70, 0)
-	_kills_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(_kills_label)
-
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(spacer)
-
-	_next_wave_button = _button("迎战 +12", "PrimaryButton")
-	_next_wave_button.custom_minimum_size = Vector2(108, 38)
-	_next_wave_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_next_wave_button.tooltip_text = "提前迎战下一波，按剩余备战时间获得额外铜钱"
-	_next_wave_button.pressed.connect(func() -> void: next_wave_requested.emit())
-	row.add_child(_next_wave_button)
-
-	_auto_button = _button("自动计策 关", "Button")
-	_auto_button.custom_minimum_size = Vector2(112, 38)
-	_auto_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_auto_button.tooltip_text = "敌军成群时自动施放计策（A）"
-	_auto_button.pressed.connect(func() -> void: auto_toggle_requested.emit())
-	row.add_child(_auto_button)
-
-	_speed_button = _button("速度 1x", "Button")
-	_speed_button.custom_minimum_size = Vector2(86, 38)
-	_speed_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_speed_button.tooltip_text = "切换战斗速度（F）"
-	_speed_button.pressed.connect(func() -> void: speed_cycle_requested.emit())
-	row.add_child(_speed_button)
-
-	_pause_button = _button("暂停", "Button")
-	_pause_button.custom_minimum_size = Vector2(64, 38)
-	_pause_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_pause_button.pressed.connect(func() -> void: pause_requested.emit())
-	row.add_child(_pause_button)
-
-	_mute_button = _button("音效 开", "Button")
-	_mute_button.custom_minimum_size = Vector2(82, 38)
-	_mute_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_mute_button.pressed.connect(func() -> void: mute_toggle_requested.emit())
-	row.add_child(_mute_button)
-
-
-func _top_separator() -> ColorRect:
-	var line := ColorRect.new()
-	line.color = Color(0.48, 0.36, 0.22, 0.42)
-	line.custom_minimum_size = Vector2(1, 28)
-	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return line
+	var bars := VBoxContainer.new()
+	bars.add_theme_constant_override("separation", 5)
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(bars)
+	_place(bars, Vector2(1.0, 0.0), Rect2(-316, 8, 300, 50))
+	var wall_meter: Array = _meter(bars, "WallBar", 300)
+	_hp_bar = wall_meter[0]
+	_hp_label = wall_meter[1]
+	var ally_meter: Array = _meter(bars, "AllyBar", 300)
+	_main_hp_bar = ally_meter[0]
+	_main_hp_label = ally_meter[1]
 
 
 func _rebuild_currencies() -> void:
@@ -614,7 +669,7 @@ func _rebuild_currencies() -> void:
 	_currency_labels.clear()
 	for id in db.currency_order:
 		var lbl := _label("", "GoldLabel")
-		lbl.custom_minimum_size = Vector2(112 if id == currencies.primary_id() else 96, 0)
+		lbl.custom_minimum_size = Vector2(104 if id == currencies.primary_id() else 84, 0)
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lbl.tooltip_text = currencies.name_of(id)
@@ -630,14 +685,8 @@ func _build_preview_and_boss() -> void:
 	_preview_panel.theme_type_variation = "PillPanel"
 	_preview_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_preview_panel)
-	_preview_panel.anchor_left = 0.0
-	_preview_panel.anchor_right = 0.0
-	_preview_panel.anchor_top = 0.0
-	_preview_panel.anchor_bottom = 0.0
-	_preview_panel.offset_left = 16.0
-	_preview_panel.offset_top = 72.0
-	_preview_panel.offset_right = 16.0
-	_preview_panel.offset_bottom = 72.0
+	_place(_preview_panel, Vector2(0.5, 0.0), Rect2(0, 62, 0, 0))
+	_preview_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_preview_label = _label("下一波：黄巾流寇×8", "SmallLabel")
 	_preview_panel.add_child(_preview_label)
 
@@ -649,11 +698,11 @@ func _build_preview_and_boss() -> void:
 	_boss_box.anchor_right = 0.5
 	_boss_box.anchor_top = 0.0
 	_boss_box.anchor_bottom = 0.0
-	_boss_box.offset_left = -230.0
-	_boss_box.offset_right = 230.0
+	_boss_box.offset_left = -110.0
+	_boss_box.offset_right = 350.0
 	# Sits below the wave preview pill so the two never overlap.
-	_boss_box.offset_top = 104.0
-	_boss_box.offset_bottom = 150.0
+	_boss_box.offset_top = 96.0
+	_boss_box.offset_bottom = 142.0
 	_boss_name = _label("张角 · 大贤良师", "SubtitleLabel")
 	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_name.add_theme_font_size_override("font_size", 17)
@@ -666,104 +715,386 @@ func _build_preview_and_boss() -> void:
 	_boss_box.visible = false
 
 
-func _panel_height() -> float:
-	var h: float = clampf(db.view_h - db.panel_top_y, 150.0, 240.0)
-	return h if h > 10.0 else 172.0
+func _scene_icon(key: String) -> Texture2D:
+	var path: String = "res://assets/sprites/scene/%s.png" % key
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
-func _build_bottom_panel() -> void:
-	_bottom_panel = PanelContainer.new()
-	_bottom_panel.name = "BottomPanel"
-	_bottom_panel.theme_type_variation = "BottomPanel"
-	_bottom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_root.add_child(_bottom_panel)
-	_bottom_panel.anchor_left = 0.0
-	_bottom_panel.anchor_right = 1.0
-	_bottom_panel.anchor_top = 1.0
-	_bottom_panel.anchor_bottom = 1.0
-	_bottom_panel.offset_left = 0.0
-	_bottom_panel.offset_right = 0.0
-	_bottom_panel.offset_top = -_panel_height()
-	_bottom_panel.offset_bottom = 0.0
-	_bottom_panel.custom_minimum_size = Vector2(0, _panel_height())
+## A button with its icon stacked over the caption.
+func _icon_button(text: String, icon_key: String, variation: String, size: Vector2, icon_px: int) -> Button:
+	var b: Button = _button(text, variation)
+	b.custom_minimum_size = size
+	b.icon = _scene_icon(icon_key)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.add_theme_constant_override("icon_max_width", icon_px)
+	b.add_theme_constant_override("h_separation", 0)
+	return b
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	_bottom_panel.add_child(row)
 
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 6)
-	row.add_child(left)
+## The home screen: town buildings on the left, castle upgrades and the icon grid on the right.
+func _build_camp() -> void:
+	_camp = _layer("Camp", _root)
+	_town = _layer("Town", _camp)
 
-	var tab_row := HBoxContainer.new()
-	tab_row.add_theme_constant_override("separation", 8)
-	left.add_child(tab_row)
-	var group := ButtonGroup.new()
-	_tab_upgrades = _button("城防强化", "TabButton")
-	_tab_upgrades.toggle_mode = true
-	_tab_upgrades.button_group = group
-	_tab_upgrades.button_pressed = true
-	_tab_upgrades.custom_minimum_size = Vector2(118, 34)
-	_tab_upgrades.pressed.connect(func() -> void: _switch_tab(0))
-	tab_row.add_child(_tab_upgrades)
-	_tab_heroes = _button("招贤纳士", "TabButton")
-	_tab_heroes.toggle_mode = true
-	_tab_heroes.button_group = group
-	_tab_heroes.custom_minimum_size = Vector2(118, 34)
+	_side_buttons = VBoxContainer.new()
+	_side_buttons.add_theme_constant_override("separation", 10)
+	_side_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_camp.add_child(_side_buttons)
+	_place(_side_buttons, Vector2(1.0, 0.0), Rect2(-316, 72, 300, 0))
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 9)
+	grid.add_theme_constant_override("v_separation", 9)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_camp.add_child(grid)
+	_place(grid, Vector2(1.0, 0.0), Rect2(-316, 236, 300, 0))
+	var tile := Vector2(94, 88)
+	_tab_heroes = _icon_button("招贤", "icon_shield", "TileButton", tile, 50)
 	_tab_heroes.pressed.connect(func() -> void: _switch_tab(1))
-	tab_row.add_child(_tab_heroes)
-	_bottom_hint = _label("点击卡牌升级 · 招募守城武将助战", "SmallLabel")
-	_bottom_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bottom_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_bottom_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_bottom_hint.clip_text = true
-	tab_row.add_child(_bottom_hint)
+	grid.add_child(_tab_heroes)
+	for entry in [["宝物", "icon_chest", "relics"], ["计策", "icon_wand", "skills"], ["军情", "icon_notice", "notices"], ["战绩", "icon_trophy", "records"], ["帮助", "icon_book", "help"]]:
+		var b: Button = _icon_button(entry[0], entry[1], "TileButton", tile, 50)
+		b.pressed.connect(show_info.bind(entry[2]))
+		grid.add_child(b)
 
-	_cards_scroll = ScrollContainer.new()
-	_cards_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cards_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	_cards_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	left.add_child(_cards_scroll)
-	_cards_row = HBoxContainer.new()
-	_cards_row.add_theme_constant_override("separation", 8)
-	_cards_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cards_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_cards_scroll.add_child(_cards_row)
+	# Upgrades added by mods that have no building or plate of their own.
+	_extra_row = HFlowContainer.new()
+	_extra_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_camp.add_child(_extra_row)
+	_place(_extra_row, Vector2(1.0, 0.0), Rect2(-316, 432, 300, 0))
+
 	_rebuild_cards()
 
-	_right_panel = VBoxContainer.new()
-	_right_panel.add_theme_constant_override("separation", 4)
-	_right_panel.custom_minimum_size = Vector2(368, 0)
-	row.add_child(_right_panel)
-	var skill_title := _label("计 策", "SectionLabel")
-	skill_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_right_panel.add_child(skill_title)
+
+func _build_corners() -> void:
+	_round_row = HBoxContainer.new()
+	_round_row.name = "RoundRow"
+	_round_row.add_theme_constant_override("separation", 8)
+	_round_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_round_row)
+	_place(_round_row, Vector2(0.0, 1.0), Rect2(12, -84, 0, 72))
+	var size := Vector2(74, 72)
+	_mute_button = _icon_button("音效 开", "icon_sound", "RoundButton", size, 38)
+	_mute_button.pressed.connect(func() -> void: mute_toggle_requested.emit())
+	_auto_button = _icon_button("计策手动", "icon_wand", "RoundButton", size, 38)
+	_auto_button.tooltip_text = "敌军成群时自动施放计策（A）"
+	_auto_button.pressed.connect(func() -> void: auto_toggle_requested.emit())
+	_auto_battle_button = _icon_button("手动出战", "icon_swords", "RoundButton", size, 38)
+	_auto_battle_button.tooltip_text = "开启后，整备倒计时结束自动出战；提前出战可得赏金"
+	_auto_battle_button.pressed.connect(func() -> void: auto_battle_toggle_requested.emit())
+	_speed_button = _icon_button("速度 1x", "icon_speed", "RoundButton", size, 38)
+	_speed_button.tooltip_text = "切换战斗速度（F）"
+	_speed_button.pressed.connect(func() -> void: speed_cycle_requested.emit())
+	_save_button = _icon_button("存档", "icon_save", "RoundButton", size, 38)
+	_save_button.pressed.connect(func() -> void: save_requested.emit())
+	for b in [_mute_button, _auto_button, _auto_battle_button, _speed_button, _save_button]:
+		_round_row.add_child(b)
+
+	_battle_row = HBoxContainer.new()
+	_battle_row.name = "BattleRow"
+	_battle_row.add_theme_constant_override("separation", 12)
+	_battle_row.alignment = BoxContainer.ALIGNMENT_END
+	_battle_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_battle_row)
+	_place(_battle_row, Vector2(1.0, 1.0), Rect2(-16, -104, 0, 90))
+	_battle_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_retry_button = _button("重试", "BigButton")
+	_retry_button.custom_minimum_size = Vector2(112, 64)
+	_retry_button.size_flags_vertical = Control.SIZE_SHRINK_END
+	_retry_button.add_theme_font_size_override("font_size", 24)
+	_retry_button.tooltip_text = "再战上一波赚取铜钱，打完回到当前波次"
+	_retry_button.pressed.connect(func() -> void: retry_previous_requested.emit())
+	_battle_row.add_child(_retry_button)
+	_next_wave_button = _button("战斗", "TitleButton")
+	_next_wave_button.custom_minimum_size = Vector2(190, 86)
+	_next_wave_button.add_theme_font_size_override("font_size", 32)
+	_next_wave_button.icon = _scene_icon("icon_swords")
+	_next_wave_button.expand_icon = true
+	_next_wave_button.add_theme_constant_override("icon_max_width", 56)
+	_next_wave_button.pressed.connect(func() -> void: next_wave_requested.emit())
+	_battle_row.add_child(_next_wave_button)
+
 	_skill_row = HBoxContainer.new()
-	_skill_row.add_theme_constant_override("separation", 6)
-	_skill_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_right_panel.add_child(_skill_row)
+	_skill_row.name = "SkillRow"
+	_skill_row.add_theme_constant_override("separation", 8)
+	_skill_row.alignment = BoxContainer.ALIGNMENT_END
+	_skill_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_skill_row.visible = false
+	_root.add_child(_skill_row)
+	_place(_skill_row, Vector2(1.0, 1.0), Rect2(-16, -104, 0, 92))
+	_skill_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_rebuild_skills()
 
 
+## A dimmed full-screen layer with a centred panel; returns [overlay, content box].
+func _popup(name_text: String, width: float) -> Array:
+	var overlay := Control.new()
+	overlay.name = name_text
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.visible = false
+	_root.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dim := ColorRect.new()
+	dim.color = Color(0.06, 0.07, 0.14, 0.6)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = "OverlayPanel"
+	center.add_child(panel)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	vbox.custom_minimum_size = Vector2(width, 0)
+	panel.add_child(vbox)
+	return [overlay, vbox]
+
+
+func _build_roster_overlay() -> void:
+	var parts: Array = _popup("RosterOverlay", 848)
+	_roster_overlay = parts[0]
+	var vbox: VBoxContainer = parts[1]
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	vbox.add_child(head)
+	head.add_child(_label("招 贤 纳 士", "HeadingLabel"))
+	_roster_hint = _label("", "SmallLabel")
+	_roster_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_roster_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_roster_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	head.add_child(_roster_hint)
+	_tab_upgrades = _button("返回营地", "PrimaryButton")
+	_tab_upgrades.custom_minimum_size = Vector2(120, 40)
+	_tab_upgrades.pressed.connect(func() -> void: _switch_tab(0))
+	head.add_child(_tab_upgrades)
+	_cards_scroll = ScrollContainer.new()
+	_cards_scroll.custom_minimum_size = Vector2(848, 498)
+	_cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_cards_scroll.follow_focus = true
+	vbox.add_child(_cards_scroll)
+	_cards_row = GridContainer.new()
+	_cards_row.columns = 5
+	_cards_row.add_theme_constant_override("h_separation", 9)
+	_cards_row.add_theme_constant_override("v_separation", 9)
+	_cards_scroll.add_child(_cards_row)
+	_rebuild_hero_cards()
+
+
+func _build_info_overlay() -> void:
+	var parts: Array = _popup("InfoOverlay", 560)
+	_info_overlay = parts[0]
+	var vbox: VBoxContainer = parts[1]
+	_info_title = _label("", "HeadingLabel")
+	_info_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(_info_title)
+	vbox.add_child(_divider())
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(560, 400)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(scroll)
+	_info_list = VBoxContainer.new()
+	_info_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_info_list.add_theme_constant_override("separation", 10)
+	scroll.add_child(_info_list)
+	_info_close = _button("返回营地", "GhostButton")
+	_info_close.custom_minimum_size = Vector2(220, 44)
+	_info_close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_info_close.pressed.connect(close_popups)
+	vbox.add_child(_info_close)
+
+
+func _info_entry(heading: String, body: String, color: Color = Palette.GOLD_BRIGHT) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	var h := _label(heading, "SubtitleLabel")
+	h.add_theme_font_size_override("font_size", 18)
+	h.add_theme_color_override("font_color", color)
+	box.add_child(h)
+	var b := _label(body, "BodyLabel")
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(540, 0)
+	box.add_child(b)
+	_info_list.add_child(box)
+
+
+## Opens one of the camp pages: relics / skills / notices / records / help.
+func show_info(page: String) -> void:
+	if state == null:
+		return
+	close_popups()
+	clear_toast()
+	for child in _info_list.get_children():
+		_info_list.remove_child(child)
+		child.queue_free()
+	match page:
+		"relics":
+			_info_title.text = "宝 物"
+			for id in state.relics:
+				var d: Dictionary = db.relic_def(id)
+				_info_entry("%s ×%d" % [String(d.get("name", id)), int(state.relics[id])], String(d.get("desc", "")), db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD))
+			if state.relics.is_empty():
+				_info_entry("尚无宝物", "击败首领后可从三件宝物中任选其一，本局永久生效。")
+		"skills":
+			_info_title.text = "计 策"
+			for id in skills.order():
+				var d2: Dictionary = skills.def(id)
+				var lock: String = "" if skills.is_unlocked(state, id) else "（第 %d 波解锁）" % skills.unlock_wave(id)
+				_info_entry("%s  %s%s" % [skills.name_of(id), "/".join(skills.keys_of(id)), lock], String(d2.get("desc", "")), skills.accent(id))
+		"notices":
+			_info_title.text = "军 情"
+			_info_entry("下一波来敌", stages.wave_preview_text(state.stage_id, state.wave))
+			for n in notices_mod.title_notices():
+				_info_entry(String(n["title"]), String(n["body"]), n["color"])
+		"records":
+			_info_title.text = "战 绩"
+			_info_entry("当前波次", "第 %d 波" % state.wave)
+			_info_entry("最高守至", "第 %d 波" % int(game.get("best_wave")))
+			_info_entry("累计斩敌", "%d" % state.kills)
+		_:
+			_info_title.text = "帮 助"
+			_info_entry("营地", "每打完一波回到营地。左侧建筑与右上两块大牌用铜钱强化，「招贤」招募并布置武将。")
+			_info_entry("出战", "点「战斗」迎敌；「重试」再打上一波赚铜钱。开启「自动出战」后倒计时结束即开战。")
+			_info_entry("城墙与将位", "弓弩只及近处，城楼上的武将按冷却自动施展本领，蓝条满时即可发动。")
+			_info_entry("快捷键", "Q W E R 或 1 2 3 4 施放计策 · A 自动计策 · F 调速 · 空格 / Esc 暂停")
+	_info_overlay.visible = true
+	call_deferred("_focus_control", _info_close)
+
+
+## True while any modal camp page or choice is on screen (auto battle waits for it).
+func popup_open() -> bool:
+	for overlay in [_roster_overlay, _info_overlay, _relic_overlay, _mods_overlay]:
+		if overlay != null and overlay.visible:
+			return true
+	return false
+
+
+func close_popups() -> void:
+	if _info_overlay != null:
+		_info_overlay.visible = false
+	_switch_tab(0)
+
+
 func _rebuild_cards() -> void:
+	if _town == null:
+		return
+	for holder in [_town, _side_buttons, _extra_row]:
+		for child in holder.get_children():
+			holder.remove_child(child)
+			child.queue_free()
+	_upgrade_cards.clear()
+	var town_ids: Array[String] = ["farm", "archer_speed", "pierce", "hero"]
+	var spots: Array[Vector2] = [Vector2(6, 244), Vector2(124, 244), Vector2(6, 396), Vector2(124, 396)]
+	var plates: Dictionary = {"wall": "icon_castle", "archer_dmg": "icon_bow"}
+	for id in upgrades.order():
+		var card: Dictionary
+		var slot: int = town_ids.find(id)
+		if plates.has(id):
+			card = _make_plate(id, plates[id])
+			_side_buttons.add_child(card["button"])
+		elif slot >= 0:
+			card = _make_building(id, "town_%s" % id)
+			_town.add_child(card["button"])
+			_place(card["button"], Vector2.ZERO, Rect2(spots[slot], Vector2(114, 158)))
+		else:
+			card = _make_plate(id, "")
+			_extra_row.add_child(card["button"])
+		_upgrade_cards[id] = card
+	_rebuild_hero_cards()
+
+
+func _rebuild_hero_cards() -> void:
 	if _cards_row == null:
 		return
 	for child in _cards_row.get_children():
 		_cards_row.remove_child(child)
 		child.queue_free()
-	_upgrade_cards.clear()
 	_hero_cards.clear()
-	for id in upgrades.order():
-		var card: Dictionary = _make_card(id, false)
-		_upgrade_cards[id] = card
-		_cards_row.add_child(card["button"])
 	for id in heroes.order():
-		var card2: Dictionary = _make_card(id, true)
-		_hero_cards[id] = card2
-		_cards_row.add_child(card2["button"])
-		card2["button"].visible = false
+		var card: Dictionary = _make_card(id)
+		_hero_cards[id] = card
+		_cards_row.add_child(card["button"])
+
+
+func _outlined(text: String, size: int, color: Color = Color.WHITE) -> Label:
+	var l := _label(text)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color(0.08, 0.06, 0.1, 0.95))
+	l.add_theme_constant_override("outline_size", 5)
+	return l
+
+
+func _picture(key: String, size: Vector2) -> TextureRect:
+	var pic := TextureRect.new()
+	pic.texture = _scene_icon(key)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = size
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pic
+
+
+## One upgrade as a town building: picture, name + level, cost underneath.
+func _make_building(id: String, art: String) -> Dictionary:
+	var btn := _button("", "TownButton")
+	btn.pressed.connect(_on_upgrade_card.bind(id))
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", -2)
+	btn.add_child(box)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.add_child(_picture(art, Vector2(112, 100)))
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(line)
+	var name_label := _outlined("", 17)
+	line.add_child(name_label)
+	var lv_label := _outlined("", 13, Palette.GOLD_BRIGHT)
+	line.add_child(lv_label)
+	var cost_label := _outlined("", 14, Palette.GOLD)
+	box.add_child(cost_label)
+	return {"button": btn, "name": name_label, "lv": lv_label, "cost": cost_label}
+
+
+## One upgrade as a wide blue plate: icon on the left, name + level over the cost.
+func _make_plate(id: String, art: String) -> Dictionary:
+	var btn := _button("", "BigButton")
+	btn.custom_minimum_size = Vector2(300 if art != "" else 146, 72 if art != "" else 54)
+	btn.pressed.connect(_on_upgrade_card.bind(id))
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	btn.add_child(row)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	if art != "":
+		row.add_child(_picture(art, Vector2(62, 58)))
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 0)
+	row.add_child(box)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 8)
+	box.add_child(line)
+	var name_label := _outlined("", 22 if art != "" else 15)
+	line.add_child(name_label)
+	var lv_label := _outlined("", 14, Palette.GOLD_BRIGHT)
+	line.add_child(lv_label)
+	var cost_label := _outlined("", 17 if art != "" else 12, Palette.GOLD)
+	box.add_child(cost_label)
+	return {"button": btn, "name": name_label, "lv": lv_label, "cost": cost_label}
 
 
 func _rebuild_skills() -> void:
@@ -774,14 +1105,10 @@ func _rebuild_skills() -> void:
 		child.queue_free()
 	_skill_buttons.clear()
 	_skill_bars.clear()
-	var n: int = skills.order().size()
-	_right_panel.custom_minimum_size = Vector2(maxf(368.0, 92.0 * float(n)), 0)
 	for id in skills.order():
 		var d: Dictionary = skills.def(id)
 		var btn := _button("%s\n%s" % [String(d.get("name", id)), String(d.get("key", ""))], "SkillButton")
-		btn.custom_minimum_size = Vector2(80, 92)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(88, 92)
 		btn.clip_contents = true
 		btn.tooltip_text = "%s（%s）：%s" % [String(d.get("name", id)), String(d.get("key", "")), String(d.get("desc", ""))]
 		btn.pressed.connect(_on_skill_button.bind(id))
@@ -808,18 +1135,12 @@ func _on_skill_button(id: String) -> void:
 	skill_pressed.emit(id)
 
 
-func _make_card(id: String, is_hero: bool) -> Dictionary:
+func _make_card(id: String) -> Dictionary:
 	var btn := _button("", "CardButton")
-	# Hero cards keep a fixed width so a full roster scrolls horizontally instead of shrinking.
-	btn.custom_minimum_size = Vector2(156 if is_hero else 136, 118)
-	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size = Vector2(162, 160)
 	btn.clip_contents = true
 	btn.tooltip_text = ""
-	if is_hero:
-		btn.pressed.connect(_on_hero_card.bind(id))
-	else:
-		btn.pressed.connect(_on_upgrade_card.bind(id))
+	btn.pressed.connect(_on_hero_card.bind(id))
 
 	var margin := MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -851,17 +1172,16 @@ func _make_card(id: String, is_hero: bool) -> Dictionary:
 	glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(glyph)
-	if is_hero:
-		var art: Texture2D = SpriteArt.portrait(String(heroes.def(id).get("visual", id)))
-		if art != null:
-			chip.custom_minimum_size = Vector2(36, 36)
-			glyph.visible = false
-			var face := TextureRect.new()
-			face.texture = art
-			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			chip.add_child(face)
+	var art: Texture2D = SpriteArt.portrait(String(heroes.def(id).get("visual", id)))
+	if art != null:
+		chip.custom_minimum_size = Vector2(36, 36)
+		glyph.visible = false
+		var face := TextureRect.new()
+		face.texture = art
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.add_child(face)
 	var name_label := _label("", "CardName")
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -888,22 +1208,20 @@ func _make_card(id: String, is_hero: bool) -> Dictionary:
 	cost_label.add_theme_stylebox_override("normal", _cost_pill_style())
 	vbox.add_child(cost_label)
 
-	var deploy: Button = null
-	if is_hero:
-		# Reserve the action row even when the button is hidden so cost pills line up
-		# across recruited and unrecruited hero cards.
-		var deploy_slot := HBoxContainer.new()
-		deploy_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		deploy_slot.custom_minimum_size = Vector2(0, 22)
-		vbox.add_child(deploy_slot)
-		deploy = _button("登城", "MiniButton")
-		deploy.custom_minimum_size = Vector2(0, 22)
-		deploy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		deploy.focus_mode = Control.FOCUS_NONE
-		deploy.mouse_filter = Control.MOUSE_FILTER_STOP
-		deploy.visible = false
-		deploy.pressed.connect(_on_deploy_button.bind(id))
-		deploy_slot.add_child(deploy)
+			# Reserve the action row even when the button is hidden so cost pills line up
+	# across recruited and unrecruited hero cards.
+	var deploy_slot := HBoxContainer.new()
+	deploy_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	deploy_slot.custom_minimum_size = Vector2(0, 22)
+	vbox.add_child(deploy_slot)
+	var deploy := _button("登城", "MiniButton")
+	deploy.custom_minimum_size = Vector2(0, 22)
+	deploy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	deploy.focus_mode = Control.FOCUS_NONE
+	deploy.mouse_filter = Control.MOUSE_FILTER_STOP
+	deploy.visible = false
+	deploy.pressed.connect(_on_deploy_button.bind(id))
+	deploy_slot.add_child(deploy)
 
 	return {"button": btn, "chip": chip, "glyph": glyph, "name": name_label, "lv": lv_label, "desc": desc_label, "cost": cost_label, "deploy": deploy}
 
@@ -1379,7 +1697,7 @@ func hide_relic_offer() -> void:
 
 func set_auto_label(active: bool) -> void:
 	if _auto_button != null:
-		_auto_button.text = "自动计策 开" if active else "自动计策 关"
+		_auto_button.text = "计策自动" if active else "计策手动"
 
 
 func _build_gameover_overlay() -> void:
@@ -1453,8 +1771,8 @@ func _build_toast() -> void:
 	_toast_label.anchor_bottom = 1.0
 	_toast_label.offset_left = -340.0
 	_toast_label.offset_right = 340.0
-	_toast_label.offset_top = -_panel_height() - 48.0
-	_toast_label.offset_bottom = -_panel_height() - 8.0
+	_toast_label.offset_top = -160.0
+	_toast_label.offset_bottom = -120.0
 
 
 # =====================================================================
@@ -1464,6 +1782,11 @@ func _build_toast() -> void:
 func bind_state(new_state: RunState) -> void:
 	state = new_state
 	refresh_all()
+
+
+func set_auto_battle_label(active: bool) -> void:
+	if _auto_battle_button != null:
+		_auto_battle_button.text = "自动出战" if active else "手动出战"
 
 
 func set_speed_label(speed_value: float) -> void:
@@ -1480,6 +1803,7 @@ func set_mute_label(muted: bool) -> void:
 
 
 func show_title(has_save: bool, best_wave: int) -> void:
+	close_popups()
 	_relic_overlay.visible = false
 	_screen = "title"
 	_title_overlay.visible = true
@@ -1505,6 +1829,7 @@ func _focus_title(has_save: bool) -> void:
 
 
 func show_playing() -> void:
+	close_popups()
 	_relic_overlay.visible = false
 	_screen = "playing"
 	_title_overlay.visible = false
@@ -1516,6 +1841,7 @@ func show_playing() -> void:
 
 
 func show_pause() -> void:
+	close_popups()
 	_screen = "paused"
 	clear_toast()
 	_pause_overlay.visible = true
@@ -1528,6 +1854,7 @@ func hide_pause() -> void:
 
 
 func show_game_over(wave_reached: int, kills: int, best_wave: int, info: Dictionary = {}) -> void:
+	close_popups()
 	_relic_overlay.visible = false
 	_screen = "game_over"
 	clear_toast()
@@ -1556,16 +1883,27 @@ func _focus_control(control: Control) -> void:
 
 
 func _hide_gameplay_hud(hidden: bool) -> void:
-	for n in ["TopBar"]:
-		var node: Node = _root.get_node_or_null(n)
-		if node != null and node is CanvasItem:
+	for node in [_root.get_node_or_null("TopBar"), _camp, _round_row, _battle_row, _skill_row, _preview_panel]:
+		if node != null:
 			(node as CanvasItem).visible = not hidden
-	if _bottom_panel != null:
-		_bottom_panel.visible = not hidden
-	if _preview_panel != null:
-		_preview_panel.visible = not hidden
 	if _boss_box != null and hidden:
 		_boss_box.visible = false
+	if not hidden:
+		_apply_mode()
+
+
+## Camp widgets between waves, the skill bar while enemies are on the field.
+func _apply_mode() -> void:
+	if game == null or _camp == null or _screen == "title":
+		return
+	var field: Variant = game.get("enemies")
+	var fighting: bool = String(game.get("wave_phase")) != "prep" or (field is Array and not (field as Array).is_empty())
+	if fighting and (_roster_overlay.visible or _info_overlay.visible):
+		close_popups()
+	_camp.visible = not fighting
+	_battle_row.visible = not fighting
+	_skill_row.visible = fighting
+	_retry_button.disabled = state == null or state.wave <= 1
 
 
 func toast(text: String, color: Color = Color("#f2e6cf"), duration: float = 1.35) -> void:
@@ -1591,15 +1929,21 @@ func clear_toast() -> void:
 	_toast_label.modulate.a = 0.0
 
 
+## 1 opens the hero roster over the camp, 0 returns to the camp.
 func _switch_tab(index: int) -> void:
 	if _tab == index:
 		return
 	_tab = index
-	_tab_upgrades.button_pressed = index == 0
-	_tab_heroes.button_pressed = index == 1
-	if _cards_scroll != null:
-		_cards_scroll.scroll_horizontal = 0
+	if _roster_overlay == null:
+		return
+	if index == 1:
+		_info_overlay.visible = false
+		clear_toast()
+	_roster_overlay.visible = index == 1
+	_cards_scroll.scroll_vertical = 0
 	refresh_cards()
+	if index == 1:
+		call_deferred("_focus_control", _tab_upgrades)
 
 
 func refresh_all() -> void:
@@ -1616,10 +1960,10 @@ func _refresh_top() -> void:
 	if state == null or game == null:
 		return
 	_wave_label.text = "第 %d 波" % state.wave
-	if stages.wave_is_boss(state.stage_id, state.wave):
-		_wave_label.add_theme_color_override("font_color", Palette.DANGER_TEXT)
-	else:
-		_wave_label.add_theme_color_override("font_color", Palette.GOLD)
+	var every: int = stages.boss_every(state.stage_id)
+	if every > 0:
+		_stage_bar.max_value = every
+		_stage_bar.value = (state.wave - 1) % every + 1
 	for id in db.currency_order:
 		if _currency_labels.has(id):
 			var lbl: Label = _currency_labels[id]
@@ -1628,12 +1972,21 @@ func _refresh_top() -> void:
 	_hp_label.text = "城墙 %d / %d" % [int(ceil(state.castle_hp)), int(max_hp)]
 	_hp_bar.max_value = max_hp
 	_hp_bar.value = state.castle_hp
-	_kills_label.text = "击杀 %d" % state.kills
+	_refresh_main_hp()
 	var phase: String = String(game.get("wave_phase"))
 	var preview_wave: int = state.wave + 1 if phase == "prep" else state.wave
 	var prefix: String = "下一波：" if phase == "prep" else "来敌："
 	_preview_label.text = "%s%s" % [prefix, stages.wave_preview_text(state.stage_id, preview_wave)]
-	_next_wave_button.visible = phase == "prep"
+	_apply_mode()
+
+
+func _refresh_main_hp() -> void:
+	var max_hp: float = state.hero_max_hp()
+	var down: bool = float(game.get("hero_hp")) <= 0.0
+	var hp: float = clampf(float(game.get("hero_hp")), 0.0, max_hp)
+	_main_hp_bar.max_value = max_hp
+	_main_hp_bar.value = hp
+	_main_hp_label.text = "主将 重整中" if down else "主将 %d / %d" % [int(ceil(hp)), int(max_hp)]
 
 
 func refresh_cards() -> void:
@@ -1644,31 +1997,22 @@ func refresh_cards() -> void:
 			continue
 		var card: Dictionary = _upgrade_cards[id]
 		var btn: Button = card["button"]
-		btn.visible = _tab == 0
 		var d: Dictionary = upgrades.def(id)
 		var lvl: int = state.upgrade_level(id)
 		var cost: Dictionary = upgrades.cost(state, id)
-		var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
-		var up_chip: PanelContainer = card.get("chip", null)
-		if up_chip != null:
-			up_chip.add_theme_stylebox_override("panel", _chip_style(accent))
-		(card["glyph"] as Label).text = String(d.get("glyph", ""))
-		(card["glyph"] as Label).add_theme_color_override("font_color", accent.lightened(0.12))
 		var up_name: String = String(d.get("name", id))
 		(card["name"] as Label).text = up_name
-		(card["name"] as Label).remove_theme_font_size_override("font_size")
 		(card["lv"] as Label).text = "Lv.%d" % lvl
-		(card["desc"] as Label).text = String(d.get("short", ""))
 		var cost_label: Label = card["cost"]
 		if not upgrades.is_unlocked(state, id):
 			cost_label.text = "未解锁"
 			cost_label.add_theme_color_override("font_color", Palette.TEXT_MUTED)
-			btn.tooltip_text = "%s\n%s" % [String(d.get("name", id)), upgrades.unlock_text(id)]
+			btn.tooltip_text = "%s\n%s" % [up_name, upgrades.unlock_text(id)]
 		else:
 			var affordable: bool = currencies.can_afford(state, cost)
-			cost_label.text = "升级 %s" % currencies.format_cost(cost)
-			cost_label.add_theme_color_override("font_color", Palette.GOLD if affordable else Palette.DANGER_DIM)
-			btn.tooltip_text = "%s Lv.%d → Lv.%d：%s（%s）" % [String(d.get("name", id)), lvl, lvl + 1, String(d.get("short", "")), currencies.format_cost(cost)]
+			cost_label.text = currencies.format_cost(cost)
+			cost_label.add_theme_color_override("font_color", Palette.GOLD_BRIGHT if affordable else Color("#ff9a7a"))
+			btn.tooltip_text = "%s Lv.%d → Lv.%d：%s（%s）" % [up_name, lvl, lvl + 1, String(d.get("short", "")), currencies.format_cost(cost)]
 	for id in heroes.order():
 		if not _hero_cards.has(id):
 			continue
@@ -1714,11 +2058,8 @@ func refresh_cards() -> void:
 			cost_label2.add_theme_color_override("font_color", Palette.GOLD if affordable2 else Palette.DANGER_DIM)
 			var state_text: String = "未招募" if lvl2 <= 0 else ("登城守备" if garrisoned else "后备")
 			btn2.tooltip_text = "%s（守城武将 · %s · %s）\n%s\n%s：%s" % [title_name, role_text, state_text, String(d2.get("desc", "")), "招募" if lvl2 <= 0 else "升级", cost_text]
-	if _tab == 0:
-		_bottom_hint.text = "点击卡牌消耗铜钱升级 · 城墙破损时优先修缮"
-	else:
-		var slots: int = castle_mod.slot_count() if castle_mod != null else 0
-		_bottom_hint.text = "招募守城武将自动登城 · 「登城 / 撤下」调整布阵 · 城上可布 %d 人" % slots
+	var slots: int = castle_mod.slot_count() if castle_mod != null else 0
+	_roster_hint.text = "招募后自动登城 · 城楼可布 %d 人 · 铜钱 %d" % [slots, state.balance(currencies.primary_id())]
 
 
 func _refresh_skills_static() -> void:
@@ -1747,13 +2088,16 @@ func _process(_delta: float) -> void:
 	# Dynamic widgets: prep countdown, skill cooldowns, boss bar.
 	var phase: String = String(game.get("wave_phase"))
 	var prep_left: float = float(game.get("prep_timer"))
+	var auto_on: bool = bool(game.get("auto_battle"))
 	if phase == "prep":
-		_phase_label.text = "备战 %.1fs" % maxf(prep_left, 0.0)
-		var bonus: int = int(game.call("early_call_bonus"))
-		_next_wave_button.text = "迎战 +%d" % bonus
+		_phase_label.text = "备战 %.1fs" % maxf(prep_left, 0.0) if auto_on else "整备中 · 点「战斗」迎敌"
+		var bonus: int = int(game.call("early_call_bonus")) if auto_on else 0
+		_next_wave_button.text = "战斗 +%d" % bonus if bonus > 0 else "战斗"
 	else:
 		_phase_label.text = "首领来袭" if stages.wave_is_boss(state.stage_id, state.wave) else "敌军来袭"
-	_next_wave_button.visible = phase == "prep"
+	_apply_mode()
+	_preview_panel.visible = _screen != "title" and not popup_open()
+	_refresh_main_hp()
 
 	var cds: Dictionary = game.get("skill_cooldowns")
 	for id in skills.order():

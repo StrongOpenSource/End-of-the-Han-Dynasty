@@ -30,13 +30,16 @@ class PainterLayer extends Node2D:
 const ARCHER_SHOT := 0.36
 const ARCHER_SCALE := 0.86
 const HERO_CAST := 0.6
-## Slightly under full size so the three galleries do not crowd each other.
-const HERO_SCALE := 0.9
+## Fits a hero inside one tower slot frame.
+const HERO_SCALE := 0.86
+const SLOT_SIZE := Vector2(72, 70)
 
 var _wall_tex: Texture2D = SpriteArt.scene("castle")
 var _merlon_tex: Texture2D = SpriteArt.scene("castle_front")
 ## hero_id -> seconds left of the ability animation.
 var _casting: Dictionary = {}
+## hero_id -> 0..1 ability readiness, fed by main.gd for the bar above each slot.
+var hero_charge: Dictionary = {}
 var archer_fire: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 ## hero_id -> level for every recruited hero (0 / missing = not recruited).
 var wall_heroes: Dictionary = {}
@@ -154,7 +157,7 @@ func slot_at(pos: Vector2) -> int:
 	for i in mini(db.wall_hero_spots.size(), garrison.size()):
 		var spot: Vector2 = db.wall_hero_spots[i]
 		# Generous hit box: feet at spot, head about 70px above, a little horizontal slack.
-		if pos.x >= spot.x - 19.0 and pos.x <= spot.x + 19.0 and pos.y >= spot.y - 76.0 and pos.y <= spot.y + 10.0:
+		if pos.x >= spot.x - 37.0 and pos.x <= spot.x + 37.0 and pos.y >= spot.y - 70.0 and pos.y <= spot.y + 5.0:
 			return i
 	return -1
 
@@ -253,14 +256,14 @@ func _sync_hero_sprites() -> void:
 
 
 func _draw() -> void:
-	_blit(_wall_tex, Vector2(0, 100))
+	_blit(_wall_tex, Vector2(0, 90))
 	_draw_flags()
 	_draw_archers()
-	_blit(_merlon_tex, Vector2(0, 190))
-	_draw_slot_markers()
+	_blit(_merlon_tex, Vector2(0, 130))
+	_draw_slot_frames()
 	_draw_cracks()
 	if hit_flash > 0.0:
-		draw_rect(Rect2(0, 216, 372, 344), Color(0.95, 0.25, 0.18, 0.28 * (hit_flash / 0.22)))
+		draw_rect(Rect2(244, 150, 276, 424), Color(0.95, 0.25, 0.18, 0.28 * (hit_flash / 0.22)))
 
 
 func _blit(tex: Texture2D, pos: Vector2) -> void:
@@ -268,15 +271,15 @@ func _blit(tex: Texture2D, pos: Vector2) -> void:
 		draw_texture_rect(tex, Rect2(pos, tex.get_size() * 0.5), false)
 
 
-## Fluttering Han pennant on the turret, and the character on the hanging banner.
+## Fluttering Han pennant above the archer platform.
 func _draw_flags() -> void:
-	draw_line(Vector2(338, 146), Vector2(338, 108), Color("#74462b"), 4.0)
+	draw_line(Vector2(506, 170), Vector2(506, 104), Color("#74462b"), 4.0)
 	var wave: float = sin(_time * 3.2) * 4.0
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(340, 108), Vector2(364, 111 + wave), Vector2(386, 108 - wave * 0.5),
-		Vector2(384, 132 - wave * 0.5), Vector2(362, 135 + wave), Vector2(340, 132),
+		Vector2(508, 104), Vector2(532, 107 + wave), Vector2(554, 104 - wave * 0.5),
+		Vector2(552, 128 - wave * 0.5), Vector2(530, 131 + wave), Vector2(508, 128),
 	]), Color("#e8503f"))
-	draw_string(FONT_SERIF, Vector2(346, 128), "汉", HORIZONTAL_ALIGNMENT_CENTER, 34, 20, Color("#ffe9a8"))
+	draw_string(FONT_SERIF, Vector2(514, 124), "汉", HORIZONTAL_ALIGNMENT_CENTER, 34, 20, Color("#ffe9a8"))
 
 
 func _draw_archers() -> void:
@@ -293,20 +296,30 @@ func _draw_archers() -> void:
 		SpriteArt.draw_frame(self, visuals, "archer", anim, t, db.archer_spots[i], ARCHER_SCALE)
 
 
-## Faint "empty post" markers so the player can see how many slots are still open.
-func _draw_slot_markers() -> void:
+## One framed post per garrison slot: empty ones show a "+", filled ones the ability charge bar.
+func _draw_slot_frames() -> void:
 	if db == null:
 		return
 	var n: int = mini(garrison.size(), db.wall_hero_spots.size())
+	var box := StyleBoxFlat.new()
+	box.set_corner_radius_all(10)
+	box.set_border_width_all(3)
+	box.border_color = Color(0.16, 0.12, 0.17, 0.75)
 	for i in n:
-		if String(garrison[i]) != "":
-			continue
 		var spot: Vector2 = db.wall_hero_spots[i]
-		var c := Color(1.0, 0.96, 0.84, 0.55)
-		draw_circle(spot + Vector2(0.0, -20.0), 13.0, Color(0.1, 0.08, 0.14, 0.22))
-		draw_arc(spot + Vector2(0.0, -20.0), 13.0, 0.0, TAU, 20, c, 1.8)
-		draw_line(spot + Vector2(-5.0, -20.0), spot + Vector2(5.0, -20.0), c, 2.0)
-		draw_line(spot + Vector2(0.0, -25.0), spot + Vector2(0.0, -15.0), c, 2.0)
+		var id: String = String(garrison[i])
+		var rect := Rect2(spot + Vector2(-SLOT_SIZE.x * 0.5, -SLOT_SIZE.y + 2.0), SLOT_SIZE)
+		box.bg_color = Color(1.0, 0.96, 0.85, 0.2 if id == "" else 0.36)
+		draw_style_box(box, rect)
+		if id == "":
+			var c := Color(1.0, 0.97, 0.88, 0.75)
+			var mid: Vector2 = rect.get_center()
+			draw_line(mid + Vector2(-9, 0), mid + Vector2(9, 0), c, 3.0)
+			draw_line(mid + Vector2(0, -9), mid + Vector2(0, 9), c, 3.0)
+		elif int(wall_heroes.get(id, 0)) > 0:
+			var bar := Rect2(rect.position + Vector2(6, -3), Vector2(SLOT_SIZE.x - 12, 6))
+			draw_rect(bar.grow(1.5), Color(0.1, 0.08, 0.14, 0.9))
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(hero_charge.get(id, 1.0)), bar.size.y)), Color("#5cc8ff"))
 
 
 ## Name tags for every garrisoned wall hero, painted above the sprite children.
@@ -320,7 +333,7 @@ func _paint_hero_labels(canvas: CanvasItem) -> void:
 			continue
 		var d: Dictionary = db.hero_def(id)
 		var accent: Color = db.color_of(String(d.get("accent", "#f0cf7a")), Palette.GOLD)
-		var pos: Vector2 = db.wall_hero_spots[i] + Vector2(-30.0, 10.0)
+		var pos: Vector2 = db.wall_hero_spots[i] + Vector2(-30.0, 3.0)
 		var nm: String = String(d.get("name", id))
 		canvas.draw_string_outline(FONT_BODY, pos, nm, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 5, Color(0.12, 0.08, 0.12, 0.95))
 		canvas.draw_string(FONT_BODY, pos, nm, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, accent.lightened(0.45))
@@ -329,19 +342,9 @@ func _paint_hero_labels(canvas: CanvasItem) -> void:
 func _draw_cracks() -> void:
 	if hp_ratio > 0.7:
 		return
-	var c1 := PackedVector2Array([
-		Vector2(60, 276), Vector2(74, 312), Vector2(62, 336), Vector2(80, 372), Vector2(72, 402),
-	])
-	draw_polyline(c1, Color(0.05, 0.04, 0.06, 0.8), 2.4)
+	var ink := Color(0.05, 0.04, 0.06, 0.85)
+	draw_polyline(PackedVector2Array([Vector2(280, 190), Vector2(292, 226), Vector2(282, 252), Vector2(298, 286), Vector2(290, 316)]), ink, 3.0)
 	if hp_ratio <= 0.45:
-		var c2 := PackedVector2Array([
-			Vector2(244, 286), Vector2(228, 320), Vector2(240, 352), Vector2(222, 390),
-		])
-		draw_polyline(c2, Color(0.05, 0.04, 0.06, 0.8), 2.4)
-		draw_line(Vector2(74, 312), Vector2(96, 300), Color(0.05, 0.04, 0.06, 0.7), 2.0)
+		draw_polyline(PackedVector2Array([Vector2(486, 300), Vector2(470, 334), Vector2(482, 366), Vector2(464, 404)]), ink, 3.0)
 	if hp_ratio <= 0.25:
-		var c3 := PackedVector2Array([
-			Vector2(160, 262), Vector2(150, 292), Vector2(168, 318), Vector2(152, 348), Vector2(164, 380),
-		])
-		draw_polyline(c3, Color(0.05, 0.04, 0.06, 0.85), 2.6)
-		draw_line(Vector2(228, 320), Vector2(204, 334), Color(0.05, 0.04, 0.06, 0.7), 2.0)
+		draw_polyline(PackedVector2Array([Vector2(390, 400), Vector2(376, 434), Vector2(396, 466), Vector2(378, 500), Vector2(392, 540)]), ink, 3.5)

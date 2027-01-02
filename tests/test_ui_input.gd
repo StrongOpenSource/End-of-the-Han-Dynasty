@@ -56,10 +56,10 @@ func _initialize() -> void:
 
 	# --- Switch to hero tab, click hero card ---
 	await _click_control(hud._tab_heroes)
-	_eq(hud._tab, 1, "hero tab selected by click")
-	_ok(card_btn.visible == false, "upgrade cards hidden on hero tab")
+	_eq(hud._tab, 1, "招贤 opens the roster by click")
+	_ok(hud._roster_overlay.visible, "roster popup covers the camp")
 	var hero_btn: Button = hud._hero_cards["zhang_fei"]["button"]
-	_ok(hero_btn.visible, "hero cards visible on hero tab")
+	_ok(hero_btn.visible, "hero cards visible in the roster")
 	_main.state.gold = 1000
 	hud.refresh_all()
 	await _click_control(hero_btn)
@@ -81,7 +81,7 @@ func _initialize() -> void:
 	# An unrecruited hero has no deploy button.
 	_ok(not (hud._hero_cards["zhao_yun"]["deploy"] as Button).visible, "unrecruited hero hides the deploy button")
 	await _click_control(hud._tab_upgrades)
-	_eq(hud._tab, 0, "upgrade tab selected by click")
+	_eq(hud._tab, 0, "返回营地 closes the roster")
 
 	# --- Skill button click with enemies on the field ---
 	for i in 4:
@@ -103,13 +103,19 @@ func _initialize() -> void:
 	_ok(_main.audio.muted, "click mute button mutes")
 	await _click_control(hud._mute_button)
 	_ok(not _main.audio.muted, "click mute button unmutes")
-	# Early call (prep phase of wave 1).
+	# 战斗 from the camp, with auto battle on so the early start pays a bounty.
+	for e in _main.enemies.duplicate():
+		e.queue_free()
+	_main.enemies.clear()
+	_main.auto_battle = false
+	await _click_control(hud._auto_battle_button)
+	_ok(_main.auto_battle, "click toggles auto battle")
 	_main.wave_phase = "prep"
 	_main.prep_timer = 3.0
 	hud.refresh_all()
 	var gold_before: int = _main.state.gold
 	await _click_control(hud._next_wave_button)
-	_ok(_main.wave_phase != "prep", "click 迎战 starts wave immediately")
+	_ok(_main.wave_phase != "prep", "click 战斗 starts wave immediately")
 	_ok(_main.state.gold > gold_before, "early call grants bonus gold")
 
 	# --- Pause overlay buttons ---

@@ -31,15 +31,17 @@ func _initialize() -> void:
 			_out = a.substr(6)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
 	_setup()
-	await _layer("castle", Rect2(0, 100, 370, 460), _build_castle)
-	await _layer("castle_front", Rect2(0, 190, 370, 60), _build_merlons)
+	await _layer("castle", Rect2(0, 90, 560, 520), _build_tower)
+	await _layer("castle_front", Rect2(0, 130, 560, 60), _build_merlons)
 	await _layer("far", Rect2(0, 230, 1920, 300), _build_far)
 	await _layer("woods", Rect2(0, 300, 1920, 280), _build_woods)
-	await _layer("land", Rect2(0, 470, 1920, 110), _build_land)
+	await _layer("land", Rect2(0, 500, 1920, 220), _build_land)
 	await _layer("cloud_a", Rect2(0, 0, 280, 190), _build_cloud.bind("cloud_big"))
 	await _layer("cloud_b", Rect2(0, 0, 200, 140), _build_cloud.bind("cloud_small"))
 	await _layer("arrow", Rect2(0, 0, 56, 18), _build_arrow)
 	await _layer("boulder", Rect2(0, 0, 96, 96), _build_boulder)
+	await _render_town()
+	await _render_icons()
 	print("RENDER_DONE")
 	quit(0)
 
@@ -140,68 +142,103 @@ func _put(path: String, x: float, base_y: float, size_px: float, z: float = 0.0,
 	return pivot
 
 
-# --------------------------------------------------------------------- castle
+# --------------------------------------------------------------------- tower
 
-func _build_castle() -> void:
-	# stone face: dungeon wall modules, two across and two up
+## Five floors of three posts each: slot feet sit on the planks at y = 242 + 76n, x = 304 / 381 / 458.
+func _build_tower() -> void:
+	# stone keep behind the galleries
 	for col in 2:
-		for row in 2:
+		for row in 3:
 			var m := _load(DUNGEON + "wall.gltf.glb")
 			_stage.add_child(m)
 			var b := _bounds(m)
-			var sx: float = 1.66 / b.size.x
-			var sy: float = 1.66 / b.size.y
-			m.scale = Vector3(sx, sy, 0.4)
-			m.position = _at(83.0 + 166.0 * col, 572.0 - 166.0 * row, -30)
-	_box(0, 236, 334, 334, STONE_DARK, -60, 10)
-	# walkway lip and foundation
-	_box(-10, 236, 350, 14, STONE_LIGHT, 4, 46)
-	_box(-10, 250, 350, 6, STONE_DARK, 0, 36)
-	_box(-10, 522, 352, 44, STONE_DARK, 0, 44)
-	# gate: arched wooden door in a stone frame
-	Props.cyl(_stage, 0.62, 0.62, 0.3, STONE_LIGHT, _at(167, 464, 0), Vector3(90, 0, 0), 20)
-	_box(105, 464, 124, 100, STONE_LIGHT, 0, 30)
-	Props.cyl(_stage, 0.5, 0.5, 0.34, WOOD_DARK, _at(167, 464, 2), Vector3(90, 0, 0), 20)
-	_box(117, 464, 100, 98, WOOD_DARK, 2, 34)
+			m.scale = Vector3(1.18 / b.size.x, 1.34 / b.size.y, 0.4)
+			m.position = _at(322.0 + 118.0 * col, 566.0 - 130.0 * row, -40)
+	_box(262, 168, 238, 400, STONE_DARK, -70, 10)
+	# timber corner posts
+	for x in [262.0, 500.0]:
+		Props.cyl(_stage, 0.11, 0.13, 4.05, WOOD, _at(x, 372, 6), Vector3.ZERO, 8)
+		for y in [200.0, 318.0, 470.0]:
+			Props.cyl(_stage, 0.14, 0.14, 0.07, "#4a4d5e", _at(x, y, 6), Vector3.ZERO, 8)
+	# plank floors
 	for i in 5:
-		var x := 119.0 + 20.0 * i
-		var lift: float = [8.0, 30.0, 40.0, 30.0, 8.0][i]
-		_box(x, 464 - lift, 16, 94 + lift, WOOD, 12, 20)
-	for y in [474.0, 512.0]:
-		_box(117, y, 100, 7, "#4a4d5e", 24, 4)
-		for i in 5:
-			Props.ball(_stage, 0.032, "#e8b64a", _at(127 + 20 * i, y + 3.5, 28))
-	# wooden galleries for the wall heroes: 6 / 5 / 2+2
-	_gallery(6, 320, 322)
-	_gallery(6, 398, 322)
-	_gallery(6, 476, 96)
-	_gallery(232, 476, 96)
-	# corner turret on the right
-	Props.cyl(_stage, 0.34, 0.37, 3.6, STONE, _at(338, 390, -10), Vector3.ZERO, 8)
-	Props.cyl(_stage, 0.44, 0.38, 0.2, STONE_LIGHT, _at(338, 212, -10), Vector3.ZERO, 8)
-	Props.cyl(_stage, 0.0, 0.52, 0.56, ROOF, _at(338, 176, -10), Vector3(8, 22, 0), 8)
-	Props.ball(_stage, 0.06, "#f2b83d", _at(338, 146, -10))
-	for y in [246.0, 310.0]:
-		_box(333, y, 10, 22, "#2f3044", 28, 6)
-	_put(DUNGEON + "banner_red.gltf.glb", 338, 420, 86, 34, 0, 0)
-	_put(DUNGEON + "barrel_small_stack.gltf.glb", 24, 534, 34, 30, 20)
-	_put(HEX + "decoration/props/crate_A_big.gltf", 78, 534, 26, 34, 24)
-	_put(HEX + "decoration/props/weaponrack.gltf", 270, 534, 36, 36, 0)
-
-
-func _gallery(x: float, y: float, w: float) -> void:
-	_box(x, y, w, 8, WOOD, 22, 34)
-	_box(x, y + 8, w, 5, WOOD_DARK, 20, 30)
-	var n: int = maxi(2, int(w / 54.0))
-	for i in n:
-		var bx: float = x + 8.0 + i * (w - 16.0) / (n - 1)
-		_box(bx - 3, y + 10, 6, 15, WOOD_DARK, 14, 14)
+		var y: float = 242.0 + 76.0 * i
+		_box(256, y, 250, 9, WOOD, 20, 40)
+		_box(256, y + 9, 250, 5, WOOD_DARK, 18, 34)
+	# archer platform
+	_box(246, 170, 270, 13, STONE_LIGHT, 8, 52)
+	_box(252, 183, 258, 7, STONE_DARK, 4, 40)
+	# foundation
+	_box(244, 556, 274, 16, STONE, 24, 50)
+	# palisade running down to the road, as a first line of stakes
+	for i in 5:
+		var x: float = 236.0 - 15.0 * i
+		var y: float = 578.0 + 11.0 * i
+		Props.cyl(_stage, 0.085, 0.095, 0.5, WOOD, _at(x, y - 25, 40 + 8 * i), Vector3(0, 0, 0), 7)
+		Props.cyl(_stage, 0.0, 0.085, 0.16, "#f0cf9a", _at(x, y - 58, 40 + 8 * i), Vector3(0, 0, 0), 7)
+	_put(DUNGEON + "barrel_small_stack.gltf.glb", 522, 572, 36, 30, 20)
+	_put(HEX + "decoration/props/crate_A_big.gltf", 252, 576, 28, 40, 24)
 
 
 func _build_merlons() -> void:
-	for x in [2.0, 44.0, 86.0, 128.0, 170.0, 212.0, 254.0]:
-		_box(x, 222, 24, 20, STONE, 10, 30)
-		_box(x - 2, 217, 28, 7, STONE_LIGHT, 12, 34)
+	for x in [248.0, 294.0, 340.0, 386.0, 432.0, 478.0]:
+		_box(x, 158, 28, 16, STONE, 34, 24)
+		_box(x - 2, 153, 32, 6, STONE_LIGHT, 36, 28)
+
+
+# --------------------------------------------------------------------- camp buildings and UI icons
+
+func _render_town() -> void:
+	var list := {"farm": "building_windmill_blue", "pierce": "building_blacksmith_blue",
+		"archer_speed": "building_archeryrange_blue", "hero": "building_barracks_blue"}
+	for key in list.keys():
+		var file: String = list[key]
+		await _layer("town_" + key, Rect2(0, 0, 112, 100), func() -> void:
+			_put(HEX + "buildings/blue/%s.gltf" % file, 56, 94, 88, 0, 30, 24))
+
+
+## Square icons for the camp buttons.
+func _render_icons() -> void:
+	var size := Rect2(0, 0, 72, 72)
+	await _layer("icon_castle", size, func() -> void: _put(HEX + "buildings/blue/building_tower_A_blue.gltf", 36, 69, 66, 0, 30, 18))
+	await _layer("icon_bow", size, func() -> void: _icon_prop(func(n: Node3D) -> void: Props.bow(n), Vector3(0, 90, -35), 34, Vector2(36, 36)))
+	await _layer("icon_chest", size, func() -> void: _put(DUNGEON + "chest_gold.glb", 36, 64, 52, 0, 25, 24))
+	await _layer("icon_book", size, func() -> void: _put(ADV + "spellbook_open.gltf", 36, 58, 62, 0, 0, 55, true))
+	await _layer("icon_notice", size, func() -> void: _put(HEX + "decoration/props/flag_red.gltf", 36, 68, 64, 0, 70, 10))
+	await _layer("icon_swords", size, func() -> void:
+		_icon_prop(func(n: Node3D) -> void: Props.broadsword(n), Vector3(0, 0, -45), 38, Vector2(20, 56))
+		_icon_prop(func(n: Node3D) -> void: Props.broadsword(n), Vector3(0, 0, 45), 38, Vector2(52, 56)))
+	await _layer("icon_shield", size, func() -> void: _put(ADV + "shield_badge_color.gltf", 36, 66, 60, 0, 0, 8))
+	await _layer("icon_trophy", size, func() -> void:
+		Props.cyl(_stage, 0.22, 0.12, 0.3, "#f2b83d", _at(36, 24), Vector3.ZERO, 12)
+		for side in [-1.0, 1.0]:
+			_box(36 + side * 22 - 4, 16, 8, 16, "#f2b83d", 0, 8)
+		Props.cyl(_stage, 0.05, 0.05, 0.18, "#d9982a", _at(36, 47), Vector3.ZERO, 8)
+		_box(20, 55, 32, 11, "#8a5a34", 0, 20))
+	await _layer("icon_sound", size, func() -> void:
+		_box(11, 27, 15, 18, "#e8e4d8", 0, 14)
+		Props.cyl(_stage, 0.07, 0.27, 0.26, "#e8e4d8", _at(36, 36), Vector3(0, 0, 90), 12)
+		for i in 2:
+			_box(55 + 8 * i, 25 - 6 * i, 5, 22 + 12 * i, "#ffc94d", 0, 6))
+	await _layer("icon_speed", size, func() -> void:
+		for i in 2:
+			Props.cyl(_stage, 0.0, 0.23, 0.28, "#ffc94d", _at(22 + 27 * i, 36), Vector3(0, 0, -90), 3))
+	await _layer("icon_save", size, func() -> void:
+		_box(12, 12, 48, 48, "#4f8fd8", 0, 10)
+		_box(22, 13, 28, 17, "#dfe6ee", 10, 4)
+		_box(39, 15, 7, 12, "#4a4d5e", 14, 3)
+		_box(19, 38, 34, 22, "#f4efe0", 10, 4))
+	await _layer("icon_wand", size, func() -> void:
+		_icon_prop(func(n: Node3D) -> void: Props.talisman_staff(n, "#8cf0a0"), Vector3(0, 0, -40), 27, Vector2(30, 48)))
+
+
+func _icon_prop(build: Callable, rot: Vector3, scale_px: float, pos: Vector2) -> void:
+	var node := Node3D.new()
+	_stage.add_child(node)
+	build.call(node)
+	node.rotation_degrees = rot
+	node.scale = Vector3.ONE * (scale_px / 100.0)
+	node.position = _at(pos.x, pos.y)
 
 
 # --------------------------------------------------------------------- landscape
@@ -215,23 +252,23 @@ func _build_far() -> void:
 
 
 func _build_land() -> void:
-	var nature := HEX + "decoration/nature/"
-	# meadow, road and soil
-	_box(-40, 486, 2000, 130, "#7aa84a", -130, 40)
-	_box(-40, 500, 2000, 46, "#c99c64", -90, 40)
-	_box(-40, 500, 2000, 4, "#b98c58", -68, 4)
-	_box(-40, 543, 2000, 4, "#b98c58", -68, 4)
-	_box(-40, 547, 2000, 40, "#66923c", -60, 40)
-	for i in 70:
+	# meadow edge, a wide road where the fighting happens, grass down to the bottom of the screen
+	_box(-40, 512, 2000, 220, "#7aa84a", -130, 40)
+	_box(-40, 524, 2000, 100, "#c99c64", -90, 40)
+	_box(-40, 524, 2000, 4, "#b98c58", -68, 4)
+	_box(-40, 621, 2000, 4, "#b98c58", -68, 4)
+	_box(-40, 625, 2000, 120, "#6f9c42", -60, 40)
+	for i in 110:
 		var x: float = fmod(i * 137.0 + 43.0, 1900.0)
-		var y: float = 508.0 + float((i * 53) % 32)
+		var y: float = 534.0 + float((i * 53) % 84)
 		Props.ball(_stage, 0.025 + 0.008 * (i % 3), "#b98c58", _at(x, y, -62), Vector3(1.8, 0.7, 1))
+	var nature := HEX + "decoration/nature/"
 	for i in 22:
 		var x: float = fmod(i * 211.0 + 420.0, 1900.0)
 		if x < 360:
 			continue
 		var rock := "rock_single_%s" % ["A", "B", "C", "D", "E"][i % 5]
-		_put(nature + rock + ".gltf", x, 552 + (i % 3) * 4, 8 + (i % 4) * 3, -20, i * 33.0, 24)
+		_put(nature + rock + ".gltf", x, 640 + (i % 3) * 22, 9 + (i % 4) * 4, -20, i * 33.0, 24)
 
 
 func _build_woods() -> void:

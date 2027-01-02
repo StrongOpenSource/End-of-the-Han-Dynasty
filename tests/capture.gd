@@ -122,6 +122,8 @@ func _initialize() -> void:
 	await process_frame
 	await process_frame
 	await _shot("07_prep_heroes")
+	_main.hud.close_popups()
+	await _shot("13_camp")
 
 	# Pause overlay.
 	_main.pause_game()

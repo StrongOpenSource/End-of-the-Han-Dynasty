@@ -1390,7 +1390,7 @@ func _test_balance_shape() -> void:
 	for nid in db.notice_order:
 		var nd: Dictionary = db.notice_def(nid)
 		_ok(nd.has("placement"), "notice %s has placement" % nid)
-	# Archer spots fit on the wall; wall hero slots sit on the wall face in two ordered galleries.
+	# Archer spots fit on the wall; wall hero slots sit on the wall face in five ordered floors.
 	for spot in db.archer_spots:
 		_ok(spot.x >= 0.0 and spot.x <= db.wall_x and spot.y < db.ground_y, "archer spot on wall")
 	var rows: Dictionary = {}
@@ -1400,10 +1400,10 @@ func _test_balance_shape() -> void:
 			rows[spot.y] = []
 		(rows[spot.y] as Array).append(spot.x)
 	var counts: Array = rows.values().map(func(r: Array) -> int: return r.size())
-	_eq(counts, [6, 5, 4], "three galleries hold 6 / 5 / 4 heroes")
+	_eq(counts, [3, 3, 3, 3, 3], "five tower floors hold 3 heroes each")
 	for row in rows.values():
 		for i in range(1, row.size()):
-			_ok(row[i] - row[i - 1] >= 40.0, "slots in a gallery do not overlap")
+			_ok(row[i] - row[i - 1] >= 72.0, "slot frames on a floor do not overlap")
 	# Every hero role has at least one representative in the base roster.
 	var role_counts: Dictionary = {}
 	for hid in db.hero_order:
